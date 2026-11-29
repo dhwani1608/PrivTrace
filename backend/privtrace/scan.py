@@ -114,6 +114,7 @@ def run_scan(
         result.ai_used = any(r.ai is not None for r in results) or bool(ai_notes)
         result.ai_model = getattr(ai.transport, "model", None) if result.ai_used else None
         result.ai_classifications = [n.model_dump() for n in ai_notes]
+        result.ai_error = ai.disabled_reason
     if baseline is not None:
         result.diff = diff_scans(baseline, result)
     return result, facts

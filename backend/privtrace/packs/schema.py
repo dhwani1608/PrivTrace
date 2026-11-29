@@ -6,11 +6,23 @@ Packs are data, not code: the engine never special-cases a pack id.
 from __future__ import annotations
 
 import re
+from datetime import date
+from enum import StrEnum
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator, model_validator
 
 from privtrace.models.enums import CheckType, Severity
+
+
+class PackStatus(StrEnum):
+    """Legal force of a framework (or of one rule, when it differs from its pack)."""
+
+    in_force = "in_force"      # binding today
+    upcoming = "upcoming"      # notified/adopted, obligations start on `effective_date`
+    voluntary = "voluntary"    # guidelines / codes without legal force
+    standard = "standard"      # industry standard (OWASP, PCI DSS): binding only by contract
+
 
 _ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 _RULE_ID_RE = re.compile(r"^[A-Z0-9]+(-[A-Z0-9]+)+$")
@@ -36,6 +48,12 @@ class PackRule(BaseModel):
     why_it_matters: str
     remediation: str
     tags: list[str] = Field(default_factory=list)
+    effective_date: date | None = Field(
+        default=None, description="When this obligation applies. Drives the readiness timeline.")
+    applies_to: list[str] = Field(
+        default_factory=list, description="Sectors/entity types this rule is relevant to, e.g. [fintech, lender]. Empty = all.")
+    status: PackStatus | None = Field(
+        default=None, description="Override of the pack status for this rule (e.g. a binding rule in a voluntary pack).")
     fix_prompt_hints: list[str] = Field(
         default_factory=list,
         description="Rule-specific guidance added to AI fix prompts, e.g. 'use argon2 or bcrypt'.",
@@ -76,6 +94,9 @@ class Pack(BaseModel):
     version: str
     source_url: HttpUrl
     description: str = ""
+    status: PackStatus = PackStatus.in_force
+    effective_date: date | None = Field(default=None, description="When the framework (first) took effect.")
+    applies_to: list[str] = Field(default_factory=list)
     rules: list[PackRule]
 
     @field_validator("id")
@@ -104,7 +125,19 @@ class Pack(BaseModel):
     def unverified_references(self) -> list[PackRule]:
         return [r for r in self.rules if not r.reference_verified]
 
-    def summary(self) -> dict[str, Any]:
+    def rule_status(self, rule: PackRule) -> PackStatus:
+        return rule.status or self.status
+
+    def rule_effective_date(self, rule: PackRule) -> date | None:
+        return rule.effective_date or self.effective_date
+
+    def next_effective_date(self, today: date | None = None) -> date | None:
+        today = today or date.today()
+        future = [d for d in (self.rule_effective_date(r) for r in self.rules) if d and d > today]
+        return min(future) if future else None
+
+    def summary(self, today: date | None = None) -> dict[str, Any]:
+        nxt = self.next_effective_date(today)
         return {
             "id": self.id,
             "name": self.name,
@@ -118,4 +151,8 @@ class Pack(BaseModel):
             "hybrid": self.count(CheckType.hybrid),
             "manual": self.count(CheckType.manual),
             "unverified_references": len(self.unverified_references),
+            "status": self.status.value,
+            "effective_date": self.effective_date.isoformat() if self.effective_date else None,
+            "next_effective_date": nxt.isoformat() if nxt else None,
+            "applies_to": self.applies_to,
         }

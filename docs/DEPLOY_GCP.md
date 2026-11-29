@@ -2,6 +2,41 @@
 
 **Live deployment:** <https://privtrace-836138728232.asia-south1.run.app> (Cloud Run, `asia-south1`: one service serving the UI and the API).
 
+## 0. Quick path: deploy, then smoke test
+
+```bash
+PROJECT=privtrace REGION=asia-south1 scripts/deploy_cloudrun.sh      # Cloud Build + services replace
+scripts/smoke_test.sh https://privtrace-836138728232.asia-south1.run.app
+```
+
+`deploy/cloudrun-service.yaml` holds the service spec: HTTP startup and liveness probes on `/healthz`,
+`minScale=1` during judging (set `MIN_INSTANCES=0` afterwards to save cost), 2 vCPU / 2 GiB, startup
+CPU boost, concurrency 20, and secrets from Secret Manager (`gemini-api-key`, `privtrace-ci-token`).
+
+`scripts/smoke_test.sh <url> [public-github-url]` checks:
+1. liveness (`/healthz`, falling back to `/live` because Cloud Run's front end reserves some public
+   paths ending in "z")
+2. readiness (`/ready`: database, packs, last AI error)
+3. the UI at `/`
+4. a scan of a ZIP of `demo-app/`, or of the GitHub repo you pass (AI off)
+5. polling until the scan is done
+6. `report.json`, including the disclaimer
+
+It exits non-zero on the first failure.
+
+### Uptime check + alert (Cloud Monitoring)
+
+```bash
+gcloud monitoring uptime create privtrace-ready --resource-type=uptime-url   --resource-labels=host=privtrace-836138728232.asia-south1.run.app,project_id=$PROJECT   --path=/ready --period=5 --timeout=10 --regions=asia-pacific,europe,usa-virginia
+```
+
+Then go to Monitoring → Alerting and create a policy on that uptime check (failed checks ≥ 2 regions,
+2 minutes) that notifies the team email. If the service is down, look at the Cloud Run **request**
+log first: platform errors such as `billing is disabled` appear there, not in the app log (see
+`docs/INCIDENTS.md`).
+
+## Full target layout
+
 Full target layout for a production setup:
 
 ```

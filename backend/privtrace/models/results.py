@@ -127,6 +127,7 @@ class ScanResult(BaseModel):
     manual_answers: dict[str, ManualAnswerValue] = Field(default_factory=dict)
     ai_used: bool = False
     ai_model: str | None = None
+    ai_error: str | None = Field(default=None, description="Why AI stopped during this scan (code + reason), if it did.")
     ai_classifications: list[dict] = Field(default_factory=list)
     diff: dict | None = None
     # v2: per-location findings with fingerprints, fix prompts, and what config/suppressions changed.

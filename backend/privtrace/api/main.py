@@ -72,6 +72,38 @@ def create_app(sessionmaker_: sessionmaker[Session] | None = None, run_inline: b
     def health() -> dict[str, object]:
         return {"status": "ok", "version": __version__, "ai_configured": settings.gemini_configured}
 
+    # Liveness: no I/O, so a slow or down database never gets a healthy instance killed.
+    # Cloud Run reserves some public paths ending in "z"; probes reach the container directly,
+    # and /live + /ready are the public aliases.
+    @app.get("/healthz")
+    @app.get("/live")
+    def healthz() -> dict[str, str]:
+        return {"status": "ok", "version": __version__}
+
+    # Readiness: reports each dependency. 503 only when the database (required for scans) is down.
+    @app.get("/readyz")
+    @app.get("/ready")
+    def readyz() -> JSONResponse:
+        from privtrace.ai.health import ai_status
+        from privtrace.db.session import db_ready
+
+        try:
+            db_ok, db_msg = db_ready(sm())
+        except Exception as e:  # engine creation itself failed
+            db_ok, db_msg = False, type(e).__name__
+        try:
+            n_packs, packs_msg = len(load_packs()), "ok"
+        except PackLoadError as e:
+            n_packs, packs_msg = 0, str(e)[:200]
+        checks = {
+            "database": {"ok": db_ok, "detail": db_msg},
+            "packs": {"ok": n_packs > 0, "detail": packs_msg, "count": n_packs},
+            "ai": ai_status(settings),  # optional: never makes the service unready
+        }
+        ready = db_ok and n_packs > 0
+        return JSONResponse({"status": "ready" if ready else "not_ready", "version": __version__, "checks": checks},
+                            status_code=200 if ready else 503)
+
     @app.get("/api/packs")
     def list_packs() -> list[dict[str, object]]:
         return [p.summary() for p in packs_or_500().values()]

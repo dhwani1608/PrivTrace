@@ -11,11 +11,13 @@ Guarantees, enforced here and tested in tests/test_ai.py:
 from __future__ import annotations
 
 import logging
+import time
+from collections.abc import Callable
 from pathlib import Path
 
 from pydantic import BaseModel, ValidationError
 
-from privtrace.ai import prompts
+from privtrace.ai import health, prompts
 from privtrace.ai.client import GeminiTransport, Transport
 from privtrace.ai.schemas import AIClassificationNote, ClassificationResponse, FindingExplanation
 from privtrace.core.config import Settings, get_settings
@@ -34,13 +36,34 @@ class UnsafePayloadError(RuntimeError):
     pass
 
 
+# HTTP codes after which every further call in this scan would fail the same way.
+FATAL_CODES = {400: "bad request (check GEMINI_MODEL / request config)", 401: "unauthenticated (check the API key)",
+               403: "permission denied or billing problem", 404: "model not found (check GEMINI_MODEL)"}
+RETRY_CODES = {429, 500, 502, 503, 504}
+
+
+def error_info(e: Exception) -> tuple[int | None, str]:
+    """(HTTP-ish code, short redacted message) from a google-genai error, never the prompt."""
+    code = getattr(e, "code", None)
+    if not isinstance(code, int):
+        code = getattr(e, "status_code", None) if isinstance(getattr(e, "status_code", None), int) else None
+    msg = getattr(e, "message", None) or (str(e) if code is not None else "")
+    return code, " ".join(redact(str(msg)).split())[:240]
+
+
 class AIGateway:
-    def __init__(self, transport: Transport, *, max_lines: int = 40, max_calls: int = 10):
+    def __init__(self, transport: Transport, *, max_lines: int = 40, max_calls: int = 10,
+                 max_retries: int = 2, sleep: Callable[[float], None] = time.sleep):
         self.transport = transport
         self.max_lines = max_lines
         self.max_calls = max_calls
+        self.max_retries = max_retries
+        self._sleep = sleep
         self.calls = 0
         self.errors = 0
+        # Circuit breaker: set after an auth/permission/not-found error; no more calls this scan.
+        self.disabled_reason: str | None = None
+        self.last_error: dict[str, object] | None = None
 
     # ---------------- safety choke point ----------------
     def guard(self, prompt: str) -> str:
@@ -50,18 +73,37 @@ class AIGateway:
         return safe
 
     def _send(self, prompt: str, schema: type[BaseModel]) -> BaseModel | None:
-        if self.calls >= self.max_calls:
+        if self.disabled_reason or self.calls >= self.max_calls:
             return None
         self.calls += 1
-        try:
-            raw = self.transport.generate_json(self.guard(prompt), schema)
-            return schema.model_validate_json(raw)
-        except (ValidationError, ValueError) as e:
-            self.errors += 1
-            log.warning("AI response rejected (%s)", type(e).__name__)
-        except Exception as e:  # network, quota, auth...
-            self.errors += 1
-            log.warning("AI call failed (%s); continuing without AI output", type(e).__name__)
+        safe = self.guard(prompt)
+        for attempt in range(self.max_retries + 1):
+            try:
+                raw = self.transport.generate_json(safe, schema)
+                health.record_ok()
+                return schema.model_validate_json(raw)
+            except (ValidationError, ValueError) as e:
+                self.errors += 1
+                log.warning("AI response rejected (%s)", type(e).__name__)
+                return None
+            except Exception as e:  # network, quota, auth...
+                self.errors += 1
+                code, msg = error_info(e)
+                self.last_error = {"type": type(e).__name__, "code": code, "message": msg}
+                health.record_error(code, type(e).__name__, msg)
+                if code in FATAL_CODES:
+                    self.disabled_reason = f"{code} {FATAL_CODES[code]}: {msg}"
+                    log.error("AI disabled for the rest of this scan: %s (%s) code=%s message=%s",
+                              FATAL_CODES[code], type(e).__name__, code, msg)
+                    return None
+                if code in RETRY_CODES and attempt < self.max_retries:
+                    delay = 2.0 ** attempt
+                    log.warning("AI call failed (%s) code=%s; retrying in %.0fs", type(e).__name__, code, delay)
+                    self._sleep(delay)
+                    continue
+                log.warning("AI call failed (%s) code=%s message=%s; continuing without AI output",
+                            type(e).__name__, code, msg)
+                return None
         return None
 
     def snippet(self, root: Path, rel: str, line: int) -> str:
