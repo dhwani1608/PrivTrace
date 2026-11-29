@@ -4,6 +4,7 @@ import type { PackScore, RuleResult, ScanResult, Severity, Status } from "../typ
 import { AutopilotButton, AutopilotPanel, AutopilotProvider, useAutopilot } from "./Autopilot";
 import BlastRadius from "./BlastRadius";
 import FlowMap from "./FlowMap";
+import { AskPanel, NoticePanel, ReadinessPanel } from "./Readiness";
 import { FeedbackBar, FixFirstCard, ScanCtx, ShareButton } from "./Validation";
 import { ArrowChip, Diff, Gauge, Icon, SectionHead, SeverityBadge, StatusBadge, scoreColor } from "./ui";
 
@@ -22,7 +23,7 @@ const keyOf = (r: RuleResult) => `${r.pack_id}::${r.rule_id}`;
 const byPriority = (a: RuleResult, b: RuleResult) => ST_ORDER[a.status] - ST_ORDER[b.status] || SEV_ORDER[a.severity] - SEV_ORDER[b.severity];
 const splitPath = (p: string) => { const i = p.lastIndexOf("/"); return i < 0 ? ["", p] : [p.slice(0, i + 1), p.slice(i + 1)]; };
 
-type View = "overview" | "hotspots" | "flow" | "checklist" | "coverage" | `pack:${string}`;
+type View = "overview" | "hotspots" | "flow" | "ask" | "checklist" | "coverage" | `pack:${string}`;
 
 function Delta({ v }: { v: number | null }) {
   if (v === null) return null;
@@ -539,6 +540,7 @@ export default function Report({ result, canRescan, onRescan, onUploadFixed, onN
               badge={s.risky_flows > 0 && <span className="rounded-full bg-rose-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-rose-300">{s.risky_flows}</span>}>
               <Icon name="flow" size={17} />Data flow
             </NavItem>
+            {!readOnly && <NavItem active={view === "ask"} onClick={() => go("ask")}><Icon name="sparkle" size={17} />Ask &amp; notices</NavItem>}
 
             <span className="kicker hidden px-3 pb-1 pt-4 lg:block">Frameworks</span>
             <span className="mx-1 my-2 w-px shrink-0 bg-white/10 lg:hidden" />
@@ -578,6 +580,7 @@ export default function Report({ result, canRescan, onRescan, onUploadFixed, onN
           {view === "overview" && (
             <div className="space-y-4">
               <FixFirstCard result={result} onOpen={(r) => go(`pack:${r.pack_id}`, keyOf(r))} />
+              {!readOnly && <ReadinessPanel scanId={result.scan_id} />}
               <div className="grid gap-4 md:grid-cols-4">
                 <div className="glass relative flex flex-col items-center justify-center overflow-hidden p-6 md:col-span-2 md:row-span-2">
                   <div className="dot-grid absolute inset-0 opacity-40 [mask-image:radial-gradient(circle,black,transparent_70%)]" aria-hidden="true" />
@@ -682,6 +685,12 @@ export default function Report({ result, canRescan, onRescan, onUploadFixed, onN
 
           {view === "hotspots" && <HotspotsView spots={spots} packName={packName} onOpen={openFinding} filePrompts={result.file_prompts ?? {}} />}
 
+          {view === "ask" && (
+            <div className="space-y-4">
+              <AskPanel scanId={result.scan_id} />
+              <NoticePanel scanId={result.scan_id} />
+            </div>
+          )}
           {view === "flow" && (
             <section className="glass p-5 sm:p-6">
               <SectionHead n="◇" title="Data-flow map" sub="Where personal data enters, which functions carry it, and which stores or third parties it reaches." />

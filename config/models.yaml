@@ -36,7 +36,7 @@ tasks:
   assistant:     # Ask PrivTrace (function calling over the scan)
     model: gemini-3.5-flash
     gemini_api_model: gemini-3.8-flash
-    max_output_tokens: 1024
+    max_output_tokens: 4096
     temperature: 0.1
   drafting:      # notices and breach notices (structured output, 3 languages)
     model: gemini-3.5-flash

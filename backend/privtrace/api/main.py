@@ -10,7 +10,7 @@ from fastapi import BackgroundTasks, FastAPI, File, Form, Header, HTTPException,
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -50,6 +50,15 @@ class ScanStatus(BaseModel):
     risk_level: str | None = None
     baseline_id: str | None = None
     created_at: str
+
+
+class AskRequest(BaseModel):
+    question: str = Field(min_length=3, max_length=1000)
+
+
+class NoticeRequest(BaseModel):
+    languages: list[str] = Field(default_factory=lambda: ["en"])
+    existing_notice: str | None = Field(default=None, max_length=50_000)
 
 
 class AutopilotRequest(BaseModel):
@@ -419,6 +428,38 @@ def create_app(sessionmaker_: sessionmaker[Session] | None = None, run_inline: b
         if ai is not None:
             ai.max_calls = 6
         return breach_notices(b, langs, ai).model_dump()  # type: ignore[arg-type]
+
+    # ---------------- Readiness, Ask PrivTrace, privacy notice ----------------
+    @app.get("/api/scans/{scan_id}/readiness")
+    def scan_readiness(scan_id: str) -> dict[str, object]:
+        from privtrace.readiness import readiness
+
+        return readiness(_result_or_404(scan_id))
+
+    @app.post("/api/scans/{scan_id}/ask")
+    def ask_privtrace(scan_id: str, body: AskRequest) -> dict[str, object]:
+        from privtrace.ai.router import ai_available
+        from privtrace.api.jobs import record_usage
+        from privtrace.assistant import GeminiAssistantModel, ask
+
+        res = _result_or_404(scan_id)
+        if not ai_available():
+            raise HTTPException(503, "Ask PrivTrace needs Gemini (Vertex AI or an API key) on this server")
+        try:
+            out = ask(res, body.question, GeminiAssistantModel())
+        except Exception as e:  # model / quota errors: never leak details
+            raise HTTPException(502, f"Gemini did not answer ({type(e).__name__}); try again") from e
+        record_usage(sm(), [{**u, "task": "assistant"} for u in out.pop("usage", [])], scan_id=scan_id)
+        return out
+
+    @app.post("/api/scans/{scan_id}/privacy-notice")
+    def privacy_notice(scan_id: str, body: NoticeRequest) -> dict[str, object]:
+        from privtrace.ai.gateway import gateway_from_settings
+        from privtrace.privacy_notice import generate
+
+        langs = [x for x in body.languages if x in ("en", "hi", "gu")] or ["en"]
+        ai = gateway_from_settings() if any(x != "en" for x in langs) else None
+        return generate(_result_or_404(scan_id), langs, existing_notice=body.existing_notice, ai=ai).model_dump()
 
     @app.get("/api/admin/evals")
     def admin_evals(authorization: str | None = Header(None)) -> dict[str, object]:

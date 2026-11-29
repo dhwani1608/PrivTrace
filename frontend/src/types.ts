@@ -295,3 +295,20 @@ export interface NoticeSet {
   store: string; reference: string; source_url: string; label: string; notes: string[];
   notices: { audience: "board" | "data_principals"; language: string; subject: string; body: string; placeholders: string[]; generated_by: string }[];
 }
+
+export interface ReadinessData {
+  today: string;
+  deadlines: { pack_id: string; pack: string; date: string; days_left: number; label: string; failed_due: number }[];
+  groups: { date: string; days_left: number | null; in_force: boolean;
+    failed: { pack_id: string; rule_id: string; title: string; severity: string }[];
+    needs_review: { pack_id: string; rule_id: string; title: string; severity: string }[] }[];
+}
+
+export interface PrivacyNoticeResult {
+  notices: { language: string; title: string; body: string; generated_by: string }[];
+  facts: Record<string, unknown>;
+  mismatches: string[];
+  notes: string[];
+  reference: string;
+  label: string;
+}

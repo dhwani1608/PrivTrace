@@ -53,7 +53,7 @@ Status legend: ✅ done · 🟡 partial (see notes) · ⬜ not started
 | 4 | Real-user validation features | ✅ feedback + precision per rule, suggestions, share links, fix-first card, stage names, skip checklist, dogfood CI (self-scan 100/100); real user feedback to seed (DV) |
 | 5 | Breach Blast Radius | ✅ simulator + cited DPDP/GDPR maxima + reduce-the-radius + Rule 7 drafts (en template; hi/gu via Gemini, live-tested) |
 | 6 | MCP server | ✅ stdio + HTTP, 5 read-only tools, allowlist, no network; stdio round trip tested |
-| 7 | Readiness timeline + Ask PrivTrace + notice generator | ⬜ |
+| 7 | Readiness timeline + Ask PrivTrace + notice generator | ✅ live-tested on Vertex (grounded, cited answers); notice en template + hi/gu via Gemini |
 | 8 | Scale-ready architecture | ⬜ |
 | 9 | GTM + velocity surfaces | ⬜ |
 
@@ -175,6 +175,17 @@ Status legend: ✅ done · 🟡 partial (see notes) · ⬜ not started
     Gemini CLI docs on 2026-11-30.
 38. **Milestones 3–6 landed in one commit** because they share the API module and the frontend client.
     The commit message lists each milestone's changes.
+
+39. **Ask PrivTrace works over the stored, redacted report**, not code (code is deleted after a scan).
+    Citations are checked against what the tools returned: unsupported ones are removed, and an
+    answer with no grounded citation is labelled unverified. The model gets today's date and the
+    scan's deadlines as context, and on the last step tools are disabled so it must answer.
+40. **`due_by` means "obligations that start between today and that date"**, so "what blocks May
+    2027" returns what that deadline adds, not everything already in force. Live answer: the 5 DPDP
+    findings, all cited, in one tool call.
+41. **The privacy notice is facts from code plus explicit placeholders.** Purposes, retention periods
+    and contacts can't be read from code, so they stay `[PLACEHOLDERS]`. Engineering notes in the
+    draft call out gaps (missing withdraw path, incomplete erasure) before anything is promised to users.
 
 ## 5. Needs DV
 

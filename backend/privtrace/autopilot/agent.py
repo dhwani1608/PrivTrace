@@ -155,6 +155,15 @@ def run_agent(model: AgentModel, sandbox: Sandbox, task: str, *, max_steps: int 
     return out
 
 
+def _visible_text(resp: Any) -> str:
+    """Answer text without thinking parts (some models return `thought` parts alongside the answer)."""
+    try:
+        parts = resp.candidates[0].content.parts or []
+        return "".join(p.text for p in parts if getattr(p, "text", None) and not getattr(p, "thought", False))
+    except (AttributeError, IndexError, TypeError):
+        return resp.text or ""
+
+
 class GeminiAgentModel:
     """google-genai function calling with automatic calling disabled (we execute tools ourselves)."""
 
@@ -180,6 +189,19 @@ class GeminiAgentModel:
         self.config.system_instruction = system
         self.contents = [self.types.Content(role="user", parts=[self.types.Part.from_text(text=task)])]
 
+    def finalize(self, tool_results: list[tuple[str, dict[str, Any]]]) -> StepResult:
+        """Last turn: tools disabled, the model must answer from what it has."""
+        t = self.types
+        parts = [t.Part.from_function_response(name=n, response=r) for n, r in tool_results]
+        parts.append(t.Part.from_text(text="Stop calling tools. Answer now, using only the tool results above, with citations."))
+        self.contents.append(t.Content(role="user", parts=parts))
+        cfg = self.config.model_copy(update={"tool_config": t.ToolConfig(
+            function_calling_config=t.FunctionCallingConfig(mode=t.FunctionCallingConfigMode.NONE))})
+        resp = self.client.models.generate_content(model=self.model, contents=self.contents, config=cfg)
+        from privtrace.ai.client import usage_from
+
+        return StepResult(calls=[], text=_visible_text(resp), usage=usage_from(resp))
+
     def step(self, tool_results: list[tuple[str, dict[str, Any]]]) -> StepResult:
         t = self.types
         if tool_results:
@@ -202,5 +224,5 @@ class GeminiAgentModel:
         from privtrace.ai.client import usage_from
 
         usage = usage_from(resp)
-        text = "" if calls else (resp.text or "")
+        text = "" if calls else _visible_text(resp)
         return StepResult(calls=calls, text=text, usage=usage)

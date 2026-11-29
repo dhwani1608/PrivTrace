@@ -1,4 +1,4 @@
-import type { Answer, AutopilotRun, BlastReport, NoticeSet, StoreSummary, ChecklistItem, CiRepo, CiRun, Economics, EvalResults, FeedbackSummary, PackSummary, SectorProfile, ScanResult, ScanStatus } from "./types";
+import type { Answer, AutopilotRun, BlastReport, NoticeSet, PrivacyNoticeResult, ReadinessData, StoreSummary, ChecklistItem, CiRepo, CiRun, Economics, EvalResults, FeedbackSummary, PackSummary, SectorProfile, ScanResult, ScanStatus } from "./types";
 
 const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? "";
 
@@ -52,6 +52,13 @@ export const api = {
   blast: (scanId: string, store: string) => req<BlastReport>(`/api/scans/${scanId}/blast?store=${encodeURIComponent(store)}`),
   breachNotices: (scanId: string, store: string, languages: string) =>
     req<NoticeSet>(`/api/scans/${scanId}/breach-notices?store=${encodeURIComponent(store)}&languages=${languages}`),
+  readiness: (scanId: string) => req<ReadinessData>(`/api/scans/${scanId}/readiness`),
+  ask: (scanId: string, question: string) =>
+    req<{ answer: string; citations: string[]; tools_used: string[] }>(`/api/scans/${scanId}/ask`,
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }) }),
+  privacyNotice: (scanId: string, languages: string[], existing: string | null) =>
+    req<PrivacyNoticeResult>(`/api/scans/${scanId}/privacy-notice`,
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ languages, existing_notice: existing }) }),
   rescan: (scanId: string) => req<ScanStatus>(`/api/scans/${scanId}/rescan`, { method: "POST" }),
   scan: (scanId: string) => req<ScanStatus>(`/api/scans/${scanId}`),
   report: (scanId: string) => req<ScanResult>(`/api/scans/${scanId}/report.json`),
