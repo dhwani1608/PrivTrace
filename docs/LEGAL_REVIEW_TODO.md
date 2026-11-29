@@ -13,6 +13,40 @@ Also open:
 - Source URLs for Indian packs point to the ministry/agency landing pages; replace with
   deep links to the exact notified text once confirmed.
 
+Open research items (v3, checked 2026-11-29):
+- **DPDP Rules 2025 / DPDP Act text:** meity.gov.in and indiacode.nic.in refused automated
+  downloads (HTTP 403). Confirmed from the official PIB explainer (17 Nov 2025): notified
+  14 Nov 2025, 18-month phase-in, penalty ceilings ₹250 / ₹200 / ₹200 / ₹50 crore. Still to
+  verify against the gazette: the gazette date (13 vs 14 Nov 2025; effective dates count from
+  13 Nov so deadlines are never late), Rule 4 commencement (one year), Rule 7 contents and timeline.
+- **IT (Intermediary Guidelines) Amendment Rules, 2026 (synthetic content labelling):** news
+  reports say notified 10 Feb 2026, in force 20 Feb 2026. Rule numbers and the exact labelling
+  standard are unverified (`INAI-SGI-01`, `INAI-SGI-02`).
+- **EU AI Act Digital Omnibus:** dates (Annex III 2 Dec 2027, Annex I 2 Aug 2028, Art. 50(2)
+  2 Dec 2026 for systems already on the market) come from law-firm and FPF summaries. Check the
+  Official Journal text.
+- **IRDAI:** a revised "Information and Cybersecurity Guidelines 2026" (April 2026) is reported;
+  one source cites 365-day log retention. The pack uses the 2025 circular's 180 days until the
+  official text is reviewed.
+- **SEBI CSCRF:** exact log-retention period and MFA scope not confirmed from the circular.
+- **India AI Governance Guidelines:** whether grievance redressal is a recommendation or an
+  expectation differs between summaries.
+- **OWASP LLM Top 10:** the 2025 edition is cited; a 2026 web edition exists with renumbered
+  entries (mapped in each rule's tags).
+
+
+## CCPA / CPRA (California), code subset (`ccpa-cpra`)
+
+| Rule | Title | Reference to verify | Source |
+|---|---|---|---|
+| `CCPA-GPC-01` | Global Privacy Control (Sec-GPC) honoured as an opt-out | CCPA Regulations, Cal. Code Regs. tit. 11, §7025 (opt-out preference signals); Cal. Civ. Code §1798.135 | <https://cppa.ca.gov/regulations/> |
+| `CCPA-DNS-01` | Do Not Sell or Share My Personal Information mechanism | Cal. Civ. Code §1798.120 (right to opt out of sale or sharing) and §1798.135 (methods for submitting opt-out requests) | <https://oag.ca.gov/privacy/ccpa> |
+| `CCPA-DEL-01` | Deletion reaches every store holding personal information | Cal. Civ. Code §1798.105 (right to delete) | <https://oag.ca.gov/privacy/ccpa> |
+| `CCPA-SPI-01` | Sensitive personal information sent to third parties | Cal. Civ. Code §1798.121 (right to limit use and disclosure of sensitive personal information) | <https://oag.ca.gov/privacy/ccpa> |
+| `CCPA-NOT-01` | Notice at collection and privacy policy | Cal. Civ. Code §1798.100 (notice at collection) and §1798.130 | <https://oag.ca.gov/privacy/ccpa> |
+| `CCPA-RET-01` | Retention period per category disclosed and enforced | Cal. Civ. Code §1798.100(a)(3) (retention disclosure; no longer than reasonably necessary) | <https://oag.ca.gov/privacy/ccpa> |
+| `CCPA-SEC-01` | Reasonable security for personal information | Cal. Civ. Code §1798.150 (private right of action for breaches caused by failure to maintain reasonable security) and §1798.100(e) | <https://oag.ca.gov/privacy/ccpa> |
+| `CCPA-CON-01` | Contracts with service providers and contractors | Cal. Civ. Code §1798.100(d) and §1798.140 (service provider / contractor contracts) | <https://oag.ca.gov/privacy/ccpa> |
 
 ## CERT-In Directions (28 April 2022) (`certin-2022`)
 
@@ -46,6 +80,61 @@ Also open:
 | `DPDP-CHD-01` | Children's personal data and verifiable parental consent | DPDP Act 2023, s.9 (processing of personal data of children); DPDP Rules 2025, Rule 10 | <https://www.meity.gov.in/data-protection-framework> |
 | `DPDP-GRV-01` | Contact person and grievance redressal published | DPDP Act 2023, s.8(9) (contact details), s.8(10) and s.13 (grievance redressal) | <https://www.meity.gov.in/data-protection-framework> |
 | `DPDP-XB-01` | Cross-border transfer of personal data | DPDP Act 2023, s.16 (processing outside India) | <https://www.meity.gov.in/data-protection-framework> |
+| `DPDP-BRE-02` | Breach-notification readiness in code (detect, record, notify) | DPDP Act 2023, s.8(6); DPDP Rules 2025, Rule 7 (intimation of personal data breach to each affected Data Principal and to the Board) | <https://static.pib.gov.in/WriteReadData/specificdocs/documents/2025/nov/doc20251117695301.pdf> |
+| `DPDP-CON-02` | Consent withdrawal as easy as giving consent | DPDP Act 2023, s.6(4) (withdraw consent with comparable ease); DPDP Rules 2025, Rule 3 | <https://static.pib.gov.in/WriteReadData/specificdocs/documents/2025/nov/doc20251117695301.pdf> |
+| `DPDP-CM-01` | Consent Manager integration readiness | DPDP Act 2023, s.6(7)-(9) (Consent Managers); DPDP Rules 2025, Rule 4 and First Schedule (registration and obligations of Consent Managers) | <https://static.pib.gov.in/WriteReadData/specificdocs/documents/2025/nov/doc20251117695301.pdf> |
+
+## EU AI Act (Regulation 2024/1689), code-relevant subset (`eu-ai-act`)
+
+| Rule | Title | Reference to verify | Source |
+|---|---|---|---|
+| `EUAI-T-01` | Chatbot tells users they are interacting with an AI | Regulation (EU) 2024/1689, Art. 50(1) (inform natural persons that they are interacting with an AI system) | <https://eur-lex.europa.eu/eli/reg/2024/1689/oj> |
+| `EUAI-T-02` | AI-generated media marked in a machine-readable way | Regulation (EU) 2024/1689, Art. 50(2) (outputs marked in a machine-readable format and detectable as artificially generated) | <https://eur-lex.europa.eu/eli/reg/2024/1689/oj> |
+| `EUAI-T-03` | Deepfake and AI-generated public-interest text disclosed | Regulation (EU) 2024/1689, Art. 50(4) (deployers disclose deep fakes and AI-generated text published on matters of public interest) | <https://eur-lex.europa.eu/eli/reg/2024/1689/oj> |
+| `EUAI-LOG-01` | Automatic logging of AI decisions | Regulation (EU) 2024/1689, Art. 12 (record-keeping: automatic recording of events over the lifetime of high-risk systems) | <https://eur-lex.europa.eu/eli/reg/2024/1689/oj> |
+| `EUAI-HO-01` | Human oversight hooks for AI decisions | Regulation (EU) 2024/1689, Art. 14 (human oversight of high-risk AI systems) | <https://eur-lex.europa.eu/eli/reg/2024/1689/oj> |
+| `EUAI-RISK-01` | Use case classified against Annex III (high-risk) | Regulation (EU) 2024/1689, Art. 6 and Annex III (high-risk use cases) | <https://eur-lex.europa.eu/eli/reg/2024/1689/oj> |
+| `EUAI-PROH-01` | No prohibited AI practices | Regulation (EU) 2024/1689, Art. 5 (prohibited AI practices) | <https://eur-lex.europa.eu/eli/reg/2024/1689/oj> |
+| `EUAI-LIT-01` | AI literacy of staff | Regulation (EU) 2024/1689, Art. 4 (AI literacy) | <https://eur-lex.europa.eu/eli/reg/2024/1689/oj> |
+
+## HIPAA Security Rule (45 CFR 164 Subpart C), code subset (`hipaa-security`)
+
+| Rule | Title | Reference to verify | Source |
+|---|---|---|---|
+| `HIPAA-ENC-01` | Health data stored without encryption | 45 CFR 164.312(a)(2)(iv) (encryption and decryption, addressable) | <https://www.ecfr.gov/current/title-45/subtitle-A/subchapter-C/part-164/subpart-C> |
+| `HIPAA-AI-01` | Health data sent to a third-party AI without safeguards | 45 CFR 164.308(b)(1) and 164.314(a) (business associate contracts); 164.312(e)(1) (transmission security) | <https://www.ecfr.gov/current/title-45/subtitle-A/subchapter-C/part-164/subpart-C> |
+| `HIPAA-LOG-01` | Health data written to application logs | 45 CFR 164.312(b) (audit controls) and 164.502(b) (minimum necessary) | <https://www.ecfr.gov/current/title-45/subtitle-A/subchapter-C/part-164/subpart-C> |
+| `HIPAA-AUD-01` | Audit logging of access to health records | 45 CFR 164.312(b) (audit controls) | <https://www.ecfr.gov/current/title-45/subtitle-A/subchapter-C/part-164/subpart-C> |
+| `HIPAA-TX-01` | Transmission security for ePHI | 45 CFR 164.312(e)(1) (transmission security) | <https://www.ecfr.gov/current/title-45/subtitle-A/subchapter-C/part-164/subpart-C> |
+| `HIPAA-AUTH-01` | Person or entity authentication | 45 CFR 164.312(d) (person or entity authentication) | <https://www.ecfr.gov/current/title-45/subtitle-A/subchapter-C/part-164/subpart-C> |
+| `HIPAA-RA-01` | Security risk analysis performed | 45 CFR 164.308(a)(1)(ii)(A) (risk analysis) | <https://www.ecfr.gov/current/title-45/subtitle-A/subchapter-C/part-164/subpart-C> |
+| `HIPAA-BAA-01` | Business associate agreements with vendors | 45 CFR 164.308(b)(1) and 164.314(a) (business associate contracts) | <https://www.ecfr.gov/current/title-45/subtitle-A/subchapter-C/part-164/subpart-C> |
+
+## India AI Governance Guidelines (MeitY, Nov 2025) + IT Rules on synthetic content (`india-ai-governance`)
+
+| Rule | Title | Reference to verify | Source |
+|---|---|---|---|
+| `INAI-DISC-01` | Users told they are interacting with AI | India AI Governance Guidelines (MeitY, Nov 2025): transparency / understandable-by-design principle | <https://negd.gov.in/press_release/meity-unveils-india-ai-governance-guidelines-under-indiaai-mission-to-ensure-safe-inclusive-and-responsible-adoption-of-artificial-intelligence-across-sectors/> |
+| `INAI-HO-01` | Human oversight or escalation path | India AI Governance Guidelines (MeitY, Nov 2025): human-centric design and human oversight principle | <https://negd.gov.in/press_release/meity-unveils-india-ai-governance-guidelines-under-indiaai-mission-to-ensure-safe-inclusive-and-responsible-adoption-of-artificial-intelligence-across-sectors/> |
+| `INAI-GRV-01` | Grievance channel for AI outcomes | India AI Governance Guidelines (MeitY, Nov 2025): accountability; accessible grievance redressal mechanism | <https://negd.gov.in/press_release/meity-unveils-india-ai-governance-guidelines-under-indiaai-mission-to-ensure-safe-inclusive-and-responsible-adoption-of-artificial-intelligence-across-sectors/> |
+| `INAI-LOG-01` | AI decisions logged for accountability | India AI Governance Guidelines (MeitY, Nov 2025): accountability principle; AI incident reporting | <https://negd.gov.in/press_release/meity-unveils-india-ai-governance-guidelines-under-indiaai-mission-to-ensure-safe-inclusive-and-responsible-adoption-of-artificial-intelligence-across-sectors/> |
+| `INAI-RISK-01` | AI risk assessment and red-teaming for high-risk uses | India AI Governance Guidelines (MeitY, Nov 2025): risk mitigation; voluntary frameworks and red-teaming | <https://negd.gov.in/press_release/meity-unveils-india-ai-governance-guidelines-under-indiaai-mission-to-ensure-safe-inclusive-and-responsible-adoption-of-artificial-intelligence-across-sectors/> |
+| `INAI-TR-01` | Transparency report on AI use | India AI Governance Guidelines (MeitY, Nov 2025): transparency reports (as reported) | <https://negd.gov.in/press_release/meity-unveils-india-ai-governance-guidelines-under-indiaai-mission-to-ensure-safe-inclusive-and-responsible-adoption-of-artificial-intelligence-across-sectors/> |
+| `INAI-SGI-01` | AI-generated media prominently labelled (synthetically generated information) | IT (Intermediary Guidelines and Digital Media Ethics Code) Amendment Rules, 2026 (labelling of synthetically generated information); rule number to verify | <https://www.meity.gov.in/> |
+| `INAI-SGI-02` | Declaration and verification of AI-generated uploads | IT (Intermediary Guidelines and Digital Media Ethics Code) Amendment Rules, 2026 (user declaration of synthetic content; significant social media intermediaries); rule number to verify | <https://www.meity.gov.in/> |
+
+## IRDAI Information and Cyber Security Guidelines (2023, amended 2025) (`irdai-cyber`)
+
+| Rule | Title | Reference to verify | Source |
+|---|---|---|---|
+| `IRDAI-LOG-01` | ICT and application logs retained 180 days (rolling) | IRDAI circular on cyber incident or crisis preparedness, 24 Mar 2025 (180-day log retention for ICT infrastructure and application logs); IRDAI Information and Cyber Security Guidelines 2023 | <https://irdai.gov.in/> |
+| `IRDAI-LOG-02` | Logging configured for applications handling policyholder data | IRDAI Information and Cyber Security Guidelines 2023 (logging and monitoring) | <https://irdai.gov.in/> |
+| `IRDAI-TIME-01` | Clocks synchronised to NIC / NPL NTP servers | IRDAI Information and Cyber Security Guidelines 2023 (time synchronisation with NIC/NPL NTP); aligned with CERT-In Directions 2022 | <https://irdai.gov.in/> |
+| `IRDAI-LOC-01` | Policyholder data and logs stored in India | IRDAI Information and Cyber Security Guidelines 2023 (data and log localisation in India; to verify) | <https://irdai.gov.in/> |
+| `IRDAI-CLS-01` | Data classification | IRDAI Information and Cyber Security Guidelines 2023 (information classification) | <https://irdai.gov.in/> |
+| `IRDAI-ENC-01` | Health and financial data protected at rest | IRDAI Information and Cyber Security Guidelines 2023 (data security / cryptographic controls) | <https://irdai.gov.in/> |
+| `IRDAI-INC-01` | Cyber incidents reported within 6 hours | IRDAI Information and Cyber Security Guidelines 2023 (incident reporting within 6 hours, aligned with CERT-In) | <https://irdai.gov.in/> |
+| `IRDAI-IR-01` | Incident response retainer and crisis plan | IRDAI circular on cyber incident or crisis preparedness, 24 Mar 2025 (incident response retainership; per KPMG summary) | <https://irdai.gov.in/> |
 
 ## IT Act 2000 s.43A + SPDI Rules 2011 (`it-act-spdi`)
 
@@ -65,10 +154,53 @@ Also open:
 | `ITA-GRV-01` | Grievance Officer designated | SPDI Rules 2011, Rule 5(9) (Grievance Officer) | <https://www.meity.gov.in/> |
 | `ITA-ISO-01` | Documented information security programme | SPDI Rules 2011, Rule 8 (IS/ISO/IEC 27001 or an approved code of best practices) | <https://www.meity.gov.in/> |
 
+## PCI DSS v4.0.1 (code subset) (`pci-dss-4`)
+
+| Rule | Title | Reference to verify | Source |
+|---|---|---|---|
+| `PCI-SAD-01` | Card verification code (CVV/CVC) stored | PCI DSS v4.0.1, Req. 3.3.1 / 3.3.1.2 (card verification code not retained after authorization) | <https://www.pcisecuritystandards.org/document_library/> |
+| `PCI-PAN-01` | Card numbers (PAN) stored unmasked or unencrypted | PCI DSS v4.0.1, Req. 3.5.1 (PAN rendered unreadable wherever it is stored) | <https://www.pcisecuritystandards.org/document_library/> |
+| `PCI-LOG-01` | Card data written to logs | PCI DSS v4.0.1, Req. 3.5.1 (PAN unreadable wherever stored, including logs) and Req. 3.3.1 (no SAD after authorization) | <https://www.pcisecuritystandards.org/document_library/> |
+| `PCI-LLM-01` | Card data sent to an LLM | PCI DSS v4.0.1, Req. 3.5.1 and Req. 12.8 (third-party service providers handling account data) | <https://www.pcisecuritystandards.org/document_library/> |
+| `PCI-HARD-01` | Real-looking card numbers committed in code or fixtures | PCI DSS v4.0.1, Req. 3.5.1 (PAN unreadable wherever stored); Req. 6.5.6 (test data and accounts removed before production) | <https://www.pcisecuritystandards.org/document_library/> |
+| `PCI-TLS-01` | Strong cryptography for transmission | PCI DSS v4.0.1, Req. 4.2.1 (strong cryptography to protect PAN during transmission over open, public networks) | <https://www.pcisecuritystandards.org/document_library/> |
+| `PCI-AUTH-01` | MFA for access into the cardholder data environment | PCI DSS v4.0.1, Req. 8.4.2 (MFA for all access into the CDE) | <https://www.pcisecuritystandards.org/document_library/> |
+| `PCI-SCOPE-01` | Card entry handled by the processor (hosted fields / redirect) | PCI DSS v4.0.1 scoping guidance; SAQ A eligibility (card data never touches merchant systems) | <https://www.pcisecuritystandards.org/document_library/> |
+
+## RBI (Digital Lending) Directions, 2025 (`rbi-digital-lending`)
+
+| Rule | Title | Reference to verify | Source |
+|---|---|---|---|
+| `RBIDL-DATA-04` | Data collection limited to what the loan needs | RBI (Digital Lending) Directions, 2025, para 12 (need-based collection of data with prior explicit consent) | <https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=12848&Mode=0> |
+| `RBIDL-DATA-05` | Biometric data not stored | RBI (Digital Lending) Directions, 2025, para 13 (storage of data: biometric data not to be stored unless allowed under extant statutory guidelines) | <https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=12848&Mode=0> |
+| `RBIDL-SEC-01` | Borrower data sent to an AI provider without redaction | RBI (Digital Lending) Directions, 2025, para 12(iv) (sharing with third parties) and para 13(iv) (storage only in India) | <https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=12848&Mode=0> |
+| `RBIDL-GRV-01` | Grievance redressal officer and complaint channel in the app | RBI (Digital Lending) Directions, 2025 (grievance redressal: nodal grievance redressal officer details displayed on the DLA and website); paragraph number to verify | <https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=12848&Mode=0> |
+
+## RBI Storage of Payment System Data (6 April 2018) (`rbi-payment-storage`)
+
+| Rule | Title | Reference to verify | Source |
+|---|---|---|---|
+| `RBI-PSD-07` | Card data written to logs | RBI circular dated 6 April 2018, para (i) (entire payment system data stored only in India) | <https://rbi.org.in/scripts/NotificationUser.aspx?Id=11244&Mode=0> |
+
+## SEBI Cybersecurity and Cyber Resilience Framework (CSCRF), code/config subset (`sebi-cscrf`)
+
+| Rule | Title | Reference to verify | Source |
+|---|---|---|---|
+| `CSCRF-LOG-01` | Application logging configured | SEBI CSCRF (20 Aug 2024), log collection and retention standards (PR.AA.S8-9 per SEBI clarification; to verify) | <https://www.sebi.gov.in/> |
+| `CSCRF-LOG-02` | Log retention period meets the framework | SEBI CSCRF (20 Aug 2024), log retention (period to verify against the circular) | <https://www.sebi.gov.in/> |
+| `CSCRF-LOG-03` | Log integrity protected (tamper-evident or immutable storage) | SEBI CSCRF (20 Aug 2024), log management (integrity of logs; to verify) | <https://www.sebi.gov.in/> |
+| `CSCRF-ENC-01` | Encryption at rest for client data | SEBI CSCRF (20 Aug 2024), data security (encryption of data at rest; full-disk plus file-based encryption per secondary sources) | <https://www.sebi.gov.in/> |
+| `CSCRF-ENC-02` | Encrypted transport to datastores and external endpoints | SEBI CSCRF (20 Aug 2024), data security (encryption in transit; to verify) | <https://www.sebi.gov.in/> |
+| `CSCRF-API-01` | API endpoints require authentication | SEBI CSCRF (20 Aug 2024), identity and access management / API security (to verify) | <https://www.sebi.gov.in/> |
+| `CSCRF-SEC-01` | No secrets hardcoded in the repository | SEBI CSCRF (20 Aug 2024), identity and access management / secrets (to verify) | <https://www.sebi.gov.in/> |
+| `CSCRF-MFA-01` | Multi-factor authentication for users and privileged access | SEBI CSCRF (20 Aug 2024), authentication (MFA for privileged / critical system access per secondary sources; to verify) | <https://www.sebi.gov.in/> |
+| `CSCRF-CLS-01` | Data classified (regulatory data vs IT/cyber data) | SEBI CSCRF (20 Aug 2024) and circular 2024/184 (31 Dec 2024), data classification | <https://www.sebi.gov.in/> |
+| `CSCRF-SOC-01` | Security operations, VAPT and cyber audit in place | SEBI CSCRF (20 Aug 2024), detect/respond functions (SOC, VAPT, cyber audit) | <https://www.sebi.gov.in/> |
+
 ## Security baseline (OWASP-style) (`security-baseline`)
 
 | Rule | Title | Reference to verify | Source |
 |---|---|---|---|
 | `SECB-LLM-01` | Sensitive information disclosed to an LLM | OWASP Top 10 for LLM Applications 2025, LLM02 Sensitive Information Disclosure | <https://genai.owasp.org/llm-top-10/> |
 
-**37 reference(s) awaiting verification.**
+**103 reference(s) awaiting verification.**

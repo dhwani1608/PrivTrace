@@ -13,6 +13,10 @@ description: >
   purpose at collection, disclosure, privacy policy, grievance officer and reasonable
   security practices.
 
+status: in_force
+effective_date: 2011-04-11
+applies_to: [all]
+
 rules:
   - id: ITA-SEC-01
     title: Passwords (sensitive personal data) stored without hashing

@@ -47,7 +47,7 @@ Status legend: ✅ done · 🟡 partial (see notes) · ⬜ not started
 | # | Milestone | Status |
 |---|---|---|
 | 0 | Production reliability | 🟡 code done and the smoke test passes on a local prod-like container; live URL is blocked on billing (Needs DV) |
-| 1 | Compliance packs v3 + detectors + profiles | ⬜ |
+| 1 | Compliance packs v3 + detectors + profiles | ✅ 16 packs / 166 rules, 8 profiles, new detectors, per-rule pass/fail tests (JS/TS tree-sitter deferred) |
 | 2 | Autopilot + Erasure Proof Certificate | ⬜ |
 | 3 | Model router + cost meter + eval harness | ⬜ |
 | 4 | Real-user validation features | ⬜ |
@@ -78,6 +78,34 @@ Status legend: ✅ done · 🟡 partial (see notes) · ⬜ not started
    I did not work around that. Facts confirmed from the official PIB explainer (penalty ceilings,
    notification on 14 Nov 2025, 18-month phase-in) are cited to it. Rule numbers that only secondary
    sources confirm stay `reference_verified: false`.
+
+7. **Facts, not new engine paths.** All new detectors (`scanner/extra.py`) emit `ConfigFact`s and
+   nine generic, parameterised checks (`rules/checks_v3.py`) read them, so packs stay data. New
+   rules mostly reuse `config_findings` / `mechanism_present` with params.
+8. **Heuristic signals never fail a rule on their own.** Keyword evidence (MFA, GPC, human
+   oversight, AI disclosure, ...) can only *pass* a rule; a missing signal is `needs_review` (CCPA
+   GPC is the one exception, because a business that shares data must honour GPC). Unambiguous
+   code evidence (READ_CONTACTS in a manifest, CVV columns, eval(model output)) fails.
+9. **OWASP LLM: cite the 2025 edition**, the list OWASP's /llm-top-10/ page presents and the
+   published PDF. A 2026 web edition with renumbered entries exists; each rule carries its 2026 id
+   in `tags`, so switching later is a data change.
+10. **DPDP dates count from 13 Nov 2025** (the earlier of the reported gazette dates): Rule 4 →
+    13 Nov 2026 (in force), everything else → 13 May 2027. Earlier is safer for a deadline.
+11. **Effective dates inherit from the pack** unless a rule overrides them; `privtrace packs validate`
+    and a test ensure every rule resolves to a date. Rules may also override `status` (e.g. the
+    binding IT Rules 2026 labelling rules inside the voluntary India AI pack).
+12. **`reference_verified: true` only where I read the official text**: RBI (rbi.org.in circular
+    and FAQ, Digital Lending Directions) and OWASP (genai.owasp.org). Everything else stays false and
+    is listed in `docs/LEGAL_REVIEW_TODO.md` with the open research questions.
+13. **Profiles in `config/profiles.yaml`** (new `config/` dir, copied into the image), not in
+    `packs/`: the pack loader globs `packs/*.yaml`, and profiles aren't packs.
+14. **JS/TS tree-sitter sink detection deferred.** Text-level detectors already cover JS/TS for
+    regions, processors, AI disclosure, dependency pins and signals; full taint for JS/TS is a Month-2
+    item in the 90-day plan.
+15. **ABDM / health data pack skipped** (optional): no code-relevant official requirements were
+    found quickly enough; HIPAA covers the US health subset.
+16. **PrivTrace's own artifacts are excluded from signal scanning** (`.privtrace*`, reports):
+    baselines quote rule titles, which otherwise looked like consent-withdrawal evidence.
 
 ## 5. Needs DV
 

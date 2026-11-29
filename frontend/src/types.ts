@@ -17,6 +17,17 @@ export interface PackSummary {
   hybrid: number;
   manual: number;
   unverified_references: number;
+  status: "in_force" | "upcoming" | "voluntary" | "standard";
+  effective_date: string | null;
+  next_effective_date: string | null;
+  applies_to: string[];
+}
+
+export interface SectorProfile {
+  id: string;
+  name: string;
+  description: string;
+  packs: string[];
 }
 
 export interface ChecklistItem {

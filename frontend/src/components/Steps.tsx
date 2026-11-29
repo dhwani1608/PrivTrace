@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "../api";
-import type { Answer, ChecklistItem, PackSummary, ScanStatus } from "../types";
+import type { Answer, ChecklistItem, PackSummary, ScanStatus, SectorProfile } from "../types";
 import { ArrowChip, Icon, SeverityBadge, Spinner } from "./ui";
 
 export type Source = { kind: "github"; url: string } | { kind: "zip"; file: File };
@@ -228,6 +228,8 @@ export function PacksStep({ selected, onBack, onNext }: {
   onNext: (ids: string[]) => void;
 }) {
   const [packs, setPacks] = useState<PackSummary[] | null>(null);
+  const [profiles, setProfiles] = useState<SectorProfile[]>([]);
+  const [profile, setProfile] = useState<string | null>(null);
   const [sel, setSel] = useState<Set<string>>(new Set(selected));
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
@@ -235,9 +237,11 @@ export function PacksStep({ selected, onBack, onNext }: {
       setPacks(p);
       if (!selected.length) setSel(new Set(p.filter((x) => ["dpdp-2023", "security-baseline"].includes(x.id)).map((x) => x.id)));
     }).catch((e) => setErr(String(e.message ?? e)));
+    api.profiles().then(setProfiles).catch(() => setProfiles([]));
   }, [selected.length]);
 
-  const toggle = (id: string) => setSel((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  const toggle = (id: string) => { setProfile(null); setSel((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; }); };
+  const pickProfile = (pr: SectorProfile) => { setProfile(pr.id); setSel(new Set(pr.packs)); };
   const ruleCount = packs?.filter((p) => sel.has(p.id)).reduce((a, p) => a + p.rule_count, 0) ?? 0;
 
   return (
@@ -245,6 +249,21 @@ export function PacksStep({ selected, onBack, onNext }: {
       <StepHeader n="02" title="Pick your" accent="frameworks"
         sub="Each pack is a set of rules. Automated rules are checked in code; manual ones come from a short checklist." />
       {err && <p className="mb-4 rounded-2xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">Could not load packs: {err}</p>}
+
+      {profiles.length > 0 && (
+        <div className="mb-6">
+          <div className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-[.16em] text-zinc-500">Start from your sector (you can still edit)</div>
+          <div className="flex flex-wrap gap-2">
+            {profiles.map((pr) => (
+              <button key={pr.id} onClick={() => pickProfile(pr)} title={pr.description} aria-pressed={profile === pr.id}
+                className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition ${profile === pr.id
+                  ? "bg-lime text-ink-950" : "bg-white/[.06] text-zinc-300 ring-1 ring-white/10 hover:text-white"}`}>
+                {pr.name} <span className={profile === pr.id ? "text-ink-950/60" : "text-zinc-500"}>· {pr.packs.length}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {!packs && !err && Array.from({ length: 5 }, (_, i) => (
@@ -269,6 +288,14 @@ export function PacksStep({ selected, onBack, onNext }: {
                 </span>
               </div>
               <div className={`mt-2 text-sm ${on ? "text-ink-950/75" : "text-zinc-400"}`}>{p.name}</div>
+              <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                <StatusBadge status={p.status} on={on} />
+                {p.next_effective_date && (
+                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${on ? "bg-ink-950/10 text-ink-950/80" : "bg-white/[.06] text-zinc-300"}`}>
+                    next: {formatDate(p.next_effective_date)}
+                  </span>
+                )}
+              </div>
 
               <div className="mt-auto pt-6">
                 <div className="flex items-end justify-between">
@@ -302,6 +329,22 @@ export function PacksStep({ selected, onBack, onNext }: {
       </ActionBar>
     </div>
   );
+}
+
+const STATUS_LABEL: Record<PackSummary["status"], [string, string]> = {
+  in_force: ["In force", "bg-emerald-400/15 text-emerald-200 ring-emerald-300/30"],
+  upcoming: ["Upcoming", "bg-sky-400/15 text-sky-200 ring-sky-300/30"],
+  voluntary: ["Voluntary", "bg-white/[.06] text-zinc-300 ring-white/15"],
+  standard: ["Standard", "bg-violet-400/15 text-violet-200 ring-violet-300/30"],
+};
+
+function StatusBadge({ status, on }: { status: PackSummary["status"]; on: boolean }) {
+  const [label, cls] = STATUS_LABEL[status] ?? STATUS_LABEL.in_force;
+  return <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ${on ? "bg-ink-950 text-lime ring-ink-950" : cls}`}>{label}</span>;
+}
+
+function formatDate(iso: string): string {
+  return new Date(iso + "T00:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 }
 
 // ------------------------------------------------------------------ 3. Checklist

@@ -1,4 +1,4 @@
-import type { Answer, ChecklistItem, CiRepo, CiRun, PackSummary, ScanResult, ScanStatus } from "./types";
+import type { Answer, ChecklistItem, CiRepo, CiRun, PackSummary, SectorProfile, ScanResult, ScanStatus } from "./types";
 
 const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? "";
 
@@ -20,6 +20,7 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   health: () => req<{ status: string; ai_configured: boolean }>("/health"),
   packs: () => req<PackSummary[]>("/api/packs"),
+  profiles: () => req<SectorProfile[]>("/api/profiles"),
   checklist: (packs: string[]) => req<ChecklistItem[]>(`/api/checklist?packs=${encodeURIComponent(packs.join(","))}`),
   startScan: (opts: {
     packs: string[];

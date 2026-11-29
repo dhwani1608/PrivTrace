@@ -1,0 +1,148 @@
+# RBI (Digital Lending) Directions, 2025 (RBI/2025-26/36, DOR.STR.REC.19/21.07.001/2025-26, 8 May 2025).
+# Paragraph numbers and quoted text checked against rbi.org.in (NotificationUser Id=12848).
+id: rbi-digital-lending
+name: RBI (Digital Lending) Directions, 2025
+short_name: RBI DL
+jurisdiction: IN
+version: "RBI/2025-26/36 (8 May 2025)"
+source_url: https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=12848&Mode=0
+description: >
+  Technology and data requirements for digital lending apps (DLAs) of regulated entities and
+  their lending service providers: no access to phone resources, explicit consent before sharing,
+  data stored only in India, deletion on request, a public privacy policy.
+status: in_force
+effective_date: 2025-05-08
+applies_to: [lender, fintech, nbfc, lsp]
+
+rules:
+  - id: RBIDL-APP-01
+    title: Lending app requests contacts, call logs, SMS, telephony or file/media access
+    reference: "RBI (Digital Lending) Directions, 2025, para 12(i) (desist from accessing mobile phone resources like file and media, contact list, call logs, telephony functions)"
+    reference_verified: true
+    source_url: https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=12848&Mode=0
+    severity: critical
+    check_type: automated
+    detector: android_restricted_permissions
+    why_it_matters: >
+      The Directions require DLAs to desist from accessing file and media, contact list, call logs
+      and telephony functions. These permissions were central to abusive recovery practices.
+    remediation: >
+      Remove READ_CONTACTS, READ_CALL_LOG, READ_SMS, READ_PHONE_STATE and broad storage/media
+      permissions from AndroidManifest.xml; use the system document/photo pickers for KYC uploads.
+    tags: [android, permissions]
+    fix_prompt_hints:
+      - "Delete the <uses-permission> lines for contacts, call log, SMS, phone state and external storage; use ACTION_OPEN_DOCUMENT or the Photo Picker instead of storage permissions."
+
+  - id: RBIDL-APP-02
+    title: Camera, microphone or location access is one-time and consented
+    reference: "RBI (Digital Lending) Directions, 2025, para 12(i) (one-time access for camera, microphone, location with the explicit consent of the borrower)"
+    reference_verified: true
+    source_url: https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=12848&Mode=0
+    severity: medium
+    check_type: hybrid
+    detector: android_one_time_permissions
+    question: Is camera, microphone and location access requested only once, for onboarding/KYC, with the borrower's explicit consent?
+    why_it_matters: Only one-time access to camera, microphone and location is allowed, with explicit consent.
+    remediation: Request these runtime permissions only on the KYC screen, explain why, and never request background location.
+    tags: [android, permissions, consent]
+
+  - id: RBIDL-DATA-01
+    title: Borrower data stored outside India
+    reference: "RBI (Digital Lending) Directions, 2025, para 13(iv) (all data stored only in servers located within India)"
+    reference_verified: true
+    source_url: https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=12848&Mode=0
+    severity: critical
+    check_type: automated
+    detector: data_stored_outside_india
+    why_it_matters: All data must be stored only in servers located within India; data processed abroad must be brought back within 24 hours.
+    remediation: Pin every datastore, bucket and backup to an India region in IaC and config.
+    tags: [localisation, infrastructure]
+
+  - id: RBIDL-DATA-02
+    title: Explicit consent before sharing borrower data with third parties
+    reference: "RBI (Digital Lending) Directions, 2025, para 12(iv) (explicit consent of the borrower before sharing personal information with any third party)"
+    reference_verified: true
+    source_url: https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=12848&Mode=0
+    severity: high
+    check_type: hybrid
+    detector: pii_to_third_party
+    detector_params: {hit_status: needs_review}
+    question: Is explicit, purpose-specific borrower consent recorded before any personal data is shared with a third party (statutory sharing excepted)?
+    why_it_matters: Every third-party call carrying borrower data needs a recorded explicit consent, except sharing required by law or regulation.
+    remediation: Gate each third-party call on a stored consent record for that purpose; log the consent id with the call.
+    tags: [consent, third-party]
+
+  - id: RBIDL-DATA-03
+    title: Borrower can revoke consent and have data deleted
+    reference: "RBI (Digital Lending) Directions, 2025, para 12(ii) (option to revoke consent and make the RE/LSP delete/forget the data)"
+    reference_verified: true
+    source_url: https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=12848&Mode=0
+    severity: high
+    check_type: automated
+    detector: erasure_covers_all_stores
+    why_it_matters: Borrowers must be able to revoke consent and have their data deleted or forgotten; a delete path that misses a store does not do that.
+    remediation: Implement a delete-borrower path that reaches every store holding personal data (DB, cache, vectors, files, logs).
+    tags: [erasure, rights]
+
+  - id: RBIDL-DATA-04
+    title: Data collection limited to what the loan needs
+    reference: "RBI (Digital Lending) Directions, 2025, para 12 (need-based collection of data with prior explicit consent)"
+    reference_verified: false
+    source_url: https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=12848&Mode=0
+    severity: medium
+    check_type: automated
+    detector: minimisation_sensitive_fields
+    why_it_matters: Collection must be need-based; extra identifiers increase risk without helping the credit decision.
+    remediation: Remove fields the underwriting model doesn't use and document the purpose of each field you keep.
+    tags: [minimisation]
+
+  - id: RBIDL-DATA-05
+    title: Biometric data not stored
+    reference: "RBI (Digital Lending) Directions, 2025, para 13 (storage of data: biometric data not to be stored unless allowed under extant statutory guidelines)"
+    reference_verified: false
+    source_url: https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=12848&Mode=0
+    severity: high
+    check_type: automated
+    detector: data_category_to_sink
+    detector_params: {sinks: storage, categories: [biometric], label: "biometric data", applies_if: pii_store}
+    why_it_matters: Law-firm summaries report a prohibition on storing biometric data in DLAs; the exact sub-paragraph is pending review.
+    remediation: Do not persist face images, fingerprints or voiceprints; verify through the KYC provider and store only the result.
+    tags: [biometric, storage]
+
+  - id: RBIDL-POL-01
+    title: Comprehensive privacy policy published
+    reference: "RBI (Digital Lending) Directions, 2025, para 14(i) (comprehensive privacy policy made available publicly on the website of RE and LSP)"
+    reference_verified: true
+    source_url: https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=12848&Mode=0
+    severity: medium
+    check_type: hybrid
+    detector: mechanism_present
+    detector_params: {kinds: [privacy_policy_link], label: "a privacy policy link"}
+    question: Is a comprehensive privacy policy (naming the third parties allowed to collect data) published on the RE's and LSP's websites and linked from the app?
+    why_it_matters: Borrowers must be able to read what is collected and who receives it.
+    remediation: Publish the policy, link it from sign-up and settings, and list every third party.
+    tags: [notice, transparency]
+
+  - id: RBIDL-SEC-01
+    title: Borrower data sent to an AI provider without redaction
+    reference: "RBI (Digital Lending) Directions, 2025, para 12(iv) (sharing with third parties) and para 13(iv) (storage only in India)"
+    reference_verified: false
+    source_url: https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=12848&Mode=0
+    severity: high
+    check_type: automated
+    detector: pii_to_llm_unredacted
+    why_it_matters: A hosted LLM is a third party, often outside India; unredacted borrower data in prompts conflicts with both consent and localisation.
+    remediation: Redact identifiers before prompts and use an India-region AI endpoint (e.g. Vertex AI in asia-south1).
+    tags: [ai, third-party, localisation]
+
+  - id: RBIDL-GRV-01
+    title: Grievance redressal officer and complaint channel in the app
+    reference: "RBI (Digital Lending) Directions, 2025 (grievance redressal: nodal grievance redressal officer details displayed on the DLA and website); paragraph number to verify"
+    reference_verified: false
+    source_url: https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=12848&Mode=0
+    severity: medium
+    check_type: manual
+    question: Are the name and contact of the grievance redressal officer shown in the app and on the website, with a complaint path that escalates to the RBI Integrated Ombudsman if unresolved?
+    why_it_matters: Borrowers need a visible, working complaint channel; this is a common inspection finding.
+    remediation: Add a "Grievance" screen with the officer's details, a complaint form and the escalation path.
+    tags: [grievance]

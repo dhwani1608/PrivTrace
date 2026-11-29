@@ -1,0 +1,149 @@
+# SEBI Cybersecurity and Cyber Resilience Framework (CSCRF) for SEBI Regulated Entities,
+# circular SEBI/HO/ITD-1/ITD_CSC_EXT/P/CIR/2024/113 dated 20 Aug 2024, clarified by circulars
+# 2024/184 (31 Dec 2024; data localisation in abeyance) and 2025/119 (28 Aug 2025).
+# The standard/guideline numbers (e.g. PR.AA.S8-9) come from secondary sources: all unverified.
+id: sebi-cscrf
+name: SEBI Cybersecurity and Cyber Resilience Framework (CSCRF), code/config subset
+short_name: SEBI CSCRF
+jurisdiction: IN
+version: "SEBI/HO/ITD-1/ITD_CSC_EXT/P/CIR/2024/113 (20 Aug 2024) + clarifications"
+source_url: https://www.sebi.gov.in/
+description: >
+  The code- and config-checkable subset of CSCRF for brokers, advisers, depositories and other
+  SEBI regulated entities: log collection and retention, encryption at rest and in transit, API
+  authentication, secrets management and MFA. Everything else is on the manual checklist.
+status: in_force
+effective_date: 2025-08-31
+applies_to: [broker, advisor, sebi-re, fintech]
+
+rules:
+  - id: CSCRF-LOG-01
+    title: Application logging configured
+    reference: "SEBI CSCRF (20 Aug 2024), log collection and retention standards (PR.AA.S8-9 per SEBI clarification; to verify)"
+    reference_verified: false
+    source_url: https://www.sebi.gov.in/
+    severity: medium
+    check_type: hybrid
+    detector: logging_configured
+    question: Are application, access and security logs collected centrally from every system that handles client data?
+    why_it_matters: CSCRF requires documented log collection so incidents can be detected and investigated.
+    remediation: Configure structured logging and ship logs to a central, access-controlled store.
+    tags: [logging]
+
+  - id: CSCRF-LOG-02
+    title: Log retention period meets the framework
+    reference: "SEBI CSCRF (20 Aug 2024), log retention (period to verify against the circular)"
+    reference_verified: false
+    source_url: https://www.sebi.gov.in/
+    severity: medium
+    check_type: hybrid
+    detector: log_retention_min_days
+    detector_params: {min_days: 180}
+    question: Are security logs retained for the period CSCRF requires for your entity category?
+    why_it_matters: Short retention destroys the evidence needed for forensics. The 180-day floor used here is from secondary sources; confirm the exact period.
+    remediation: Set retention on the log bucket/sink and in code config; keep logs in an India region.
+    tags: [logging, retention]
+
+  - id: CSCRF-LOG-03
+    title: Log integrity protected (tamper-evident or immutable storage)
+    reference: "SEBI CSCRF (20 Aug 2024), log management (integrity of logs; to verify)"
+    reference_verified: false
+    source_url: https://www.sebi.gov.in/
+    severity: low
+    check_type: hybrid
+    detector: mechanism_present
+    detector_params: {kinds: [log_integrity], label: "tamper-evident / immutable log storage"}
+    question: Are logs written to storage that cannot be altered or deleted by application or admin accounts (bucket lock, WORM, hash chain)?
+    why_it_matters: An attacker who can edit logs can hide the intrusion.
+    remediation: Use a locked retention policy on the log bucket (GCS Bucket Lock / S3 Object Lock).
+    tags: [logging, integrity]
+
+  - id: CSCRF-ENC-01
+    title: Encryption at rest for client data
+    reference: "SEBI CSCRF (20 Aug 2024), data security (encryption of data at rest; full-disk plus file-based encryption per secondary sources)"
+    reference_verified: false
+    source_url: https://www.sebi.gov.in/
+    severity: high
+    check_type: hybrid
+    detector: mechanism_present
+    detector_params: {kinds: [encryption_at_rest], label: "application- or KMS-level encryption at rest", applies_if: pii_store}
+    question: Is client data encrypted at rest with keys you control (KMS / CMEK), beyond the cloud default?
+    why_it_matters: Encryption limits the damage of stolen disks, backups or snapshots.
+    remediation: Use CMEK for databases and buckets and field-level encryption for identifiers (PAN, bank account).
+    tags: [encryption]
+
+  - id: CSCRF-ENC-02
+    title: Encrypted transport to datastores and external endpoints
+    reference: "SEBI CSCRF (20 Aug 2024), data security (encryption in transit; to verify)"
+    reference_verified: false
+    source_url: https://www.sebi.gov.in/
+    severity: high
+    check_type: automated
+    detector: insecure_transport
+    why_it_matters: Plain HTTP or disabled certificate verification exposes client data to interception.
+    remediation: Use HTTPS everywhere, never disable verification, and require TLS on DB/cache connections (sslmode=require, rediss://).
+    tags: [encryption, transport]
+
+  - id: CSCRF-API-01
+    title: API endpoints require authentication
+    reference: "SEBI CSCRF (20 Aug 2024), identity and access management / API security (to verify)"
+    reference_verified: false
+    source_url: https://www.sebi.gov.in/
+    severity: high
+    check_type: automated
+    detector: api_endpoints_authenticated
+    why_it_matters: Unauthenticated state-changing APIs are a direct path to client data and orders.
+    remediation: Add an authentication dependency to every state-changing route; deny by default.
+    tags: [access-control, api]
+
+  - id: CSCRF-SEC-01
+    title: No secrets hardcoded in the repository
+    reference: "SEBI CSCRF (20 Aug 2024), identity and access management / secrets (to verify)"
+    reference_verified: false
+    source_url: https://www.sebi.gov.in/
+    severity: critical
+    check_type: automated
+    detector: hardcoded_secrets
+    why_it_matters: Committed keys give anyone with repo access production access.
+    remediation: Rotate the key and load it from a secrets manager.
+    tags: [secrets]
+
+  - id: CSCRF-MFA-01
+    title: Multi-factor authentication for users and privileged access
+    reference: "SEBI CSCRF (20 Aug 2024), authentication (MFA for privileged / critical system access per secondary sources; to verify)"
+    reference_verified: false
+    source_url: https://www.sebi.gov.in/
+    severity: high
+    check_type: hybrid
+    detector: mechanism_present
+    detector_params: {kinds: [mfa_present], label: "an MFA / OTP / WebAuthn mechanism", applies_if: routes}
+    question: Is MFA enforced for privileged/admin access and for client logins to trading or account functions?
+    why_it_matters: Passwords alone are routinely phished or reused.
+    remediation: Add TOTP or WebAuthn (pyotp / fido2) and enforce it for admin roles.
+    tags: [authentication]
+
+  - id: CSCRF-CLS-01
+    title: Data classified (regulatory data vs IT/cyber data)
+    reference: "SEBI CSCRF (20 Aug 2024) and circular 2024/184 (31 Dec 2024), data classification"
+    reference_verified: false
+    source_url: https://www.sebi.gov.in/
+    severity: low
+    check_type: hybrid
+    detector: mechanism_present
+    detector_params: {kinds: [data_classification], label: "data classification labels"}
+    question: Is every data store classified (regulatory data, IT/cybersecurity data, client personal data) with an owner?
+    why_it_matters: Controls such as retention and localisation depend on knowing which class each store holds.
+    remediation: Tag tables/buckets with a classification label and keep a data inventory (PrivTrace's data-flow map is a start).
+    tags: [governance]
+
+  - id: CSCRF-SOC-01
+    title: Security operations, VAPT and cyber audit in place
+    reference: "SEBI CSCRF (20 Aug 2024), detect/respond functions (SOC, VAPT, cyber audit)"
+    reference_verified: false
+    source_url: https://www.sebi.gov.in/
+    severity: medium
+    check_type: manual
+    question: Do you have SOC monitoring (own or market SOC), periodic VAPT and the cyber audit required for your entity category?
+    why_it_matters: CSCRF scales these requirements by entity category; code scanning does not replace them.
+    remediation: Confirm your category and schedule VAPT/audit; feed PrivTrace CI results into the audit evidence.
+    tags: [governance, audit]

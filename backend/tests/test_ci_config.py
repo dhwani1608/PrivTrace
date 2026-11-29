@@ -126,8 +126,8 @@ def test_init_non_interactive(tmp_path, packs):
 def test_init_interactive_walks_the_checklist(tmp_path, packs):
     out = tmp_path / ".privtrace.yml"
     questions = [r for r in packs["dpdp-2023"].rules if r.check_type.value != "automated" and r.question]
-    # pack choice, then: first question yes, second no, third not sure, the rest skipped, then min score
-    answers = ["dpdp", "y", "n", "?"] + [""] * (len(questions) - 3) + ["80"]
+    # profile (skip), pack choice, then: first question yes, second no, third not sure, the rest skipped, then min score
+    answers = ["", "dpdp", "y", "n", "?"] + [""] * (len(questions) - 3) + ["80"]
     r = runner.invoke(cli_app, ["init", "--path", str(out)], input="\n".join(answers) + "\n")
     assert r.exit_code == 0, r.output
     cfg = load_and_validate(out, packs)

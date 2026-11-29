@@ -10,6 +10,10 @@ description: >
   security of processing, processors and international transfers, plus checklist items
   for breach notification, records of processing and DPO.
 
+status: in_force
+effective_date: 2018-05-25
+applies_to: [selling-to-eu]
+
 rules:
   - id: GDPR-ERA-01
     title: Erasure does not reach every store holding personal data

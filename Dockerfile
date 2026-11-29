@@ -15,6 +15,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     PRIVTRACE_PACKS_DIR=/app/packs \
+    PRIVTRACE_CONFIG_DIR=/app/config \
     PRIVTRACE_STATIC_DIR=/app/static \
     DATABASE_URL=sqlite:////tmp/privtrace.db
 
@@ -27,6 +28,7 @@ COPY backend/pyproject.toml backend/pyproject.toml
 COPY backend/privtrace backend/privtrace
 RUN pip install ./backend
 COPY packs packs
+COPY config config
 COPY --from=ui /ui/dist static
 
 RUN useradd --create-home privtrace

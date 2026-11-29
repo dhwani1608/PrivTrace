@@ -18,6 +18,12 @@ def _default_packs_dir() -> Path:
     return candidate if candidate.is_dir() else Path("/app/packs")
 
 
+def _default_config_dir() -> Path:
+    """Repo-root `config/` in a checkout; `/app/config` inside the Docker image."""
+    candidate = _REPO_ROOT / "config"
+    return candidate if candidate.is_dir() else Path("/app/config")
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="", env_file=".env", env_file_encoding="utf-8", extra="ignore"
@@ -25,6 +31,7 @@ class Settings(BaseSettings):
 
     app_env: str = Field(default="local", alias="APP_ENV")
     packs_dir: Path = Field(default_factory=_default_packs_dir, alias="PRIVTRACE_PACKS_DIR")
+    config_dir: Path = Field(default_factory=_default_config_dir, alias="PRIVTRACE_CONFIG_DIR")
 
     static_dir: Path | None = Field(default=None, alias="PRIVTRACE_STATIC_DIR")
     database_url: str | None = Field(default=None, alias="DATABASE_URL")

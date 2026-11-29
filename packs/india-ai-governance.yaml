@@ -1,0 +1,131 @@
+# India AI Governance Guidelines (MeitY, released 5 Nov 2025 under the IndiaAI Mission): voluntary.
+# Plus the IT (Intermediary Guidelines and Digital Media Ethics Code) Amendment Rules, 2026 on
+# synthetically generated information (notified 10 Feb 2026, in force 20 Feb 2026 per news reports
+# by Business Today, Bar & Bench and others). Those two rules are binding (status: in_force) but their
+# section numbers are unverified: see docs/LEGAL_REVIEW_TODO.md.
+id: india-ai-governance
+name: India AI Governance Guidelines (MeitY, Nov 2025) + IT Rules on synthetic content
+short_name: India AI
+jurisdiction: IN
+version: "Nov 2025 guidelines; IT Amendment Rules 2026"
+source_url: https://negd.gov.in/press_release/meity-unveils-india-ai-governance-guidelines-under-indiaai-mission-to-ensure-safe-inclusive-and-responsible-adoption-of-artificial-intelligence-across-sectors/
+description: >
+  Voluntary principles for responsible AI (transparency, human oversight, grievance redressal,
+  accountability), with advisory-severity rules, plus the binding labelling of AI-generated
+  content for intermediaries.
+status: voluntary
+effective_date: 2025-11-05
+applies_to: [ai-saas, all]
+
+rules:
+  - id: INAI-DISC-01
+    title: Users told they are interacting with AI
+    reference: "India AI Governance Guidelines (MeitY, Nov 2025): transparency / understandable-by-design principle"
+    reference_verified: false
+    source_url: https://negd.gov.in/press_release/meity-unveils-india-ai-governance-guidelines-under-indiaai-mission-to-ensure-safe-inclusive-and-responsible-adoption-of-artificial-intelligence-across-sectors/
+    severity: low
+    check_type: automated
+    detector: mechanism_present
+    detector_params: {kinds: [ai_disclosure], label: "an AI-use disclosure in the UI", applies_if: chat_ui}
+    why_it_matters: The guidelines ask deployers to make AI use transparent to the people affected by it.
+    remediation: Disclose AI use in the chat UI and in the privacy notice.
+    tags: [transparency, voluntary]
+
+  - id: INAI-HO-01
+    title: Human oversight or escalation path
+    reference: "India AI Governance Guidelines (MeitY, Nov 2025): human-centric design and human oversight principle"
+    reference_verified: false
+    source_url: https://negd.gov.in/press_release/meity-unveils-india-ai-governance-guidelines-under-indiaai-mission-to-ensure-safe-inclusive-and-responsible-adoption-of-artificial-intelligence-across-sectors/
+    severity: low
+    check_type: hybrid
+    detector: mechanism_present
+    detector_params: {kinds: [human_oversight, llm_tool_gated], label: "a human review / escalation path", applies_if: llm}
+    question: Can users reach a human, and can a human review or override consequential AI outputs?
+    why_it_matters: Human oversight at critical decision points is a core principle of the guidelines.
+    remediation: Add a handoff-to-human option and a review queue for consequential decisions.
+    tags: [oversight, voluntary]
+
+  - id: INAI-GRV-01
+    title: Grievance channel for AI outcomes
+    reference: "India AI Governance Guidelines (MeitY, Nov 2025): accountability; accessible grievance redressal mechanism"
+    reference_verified: false
+    source_url: https://negd.gov.in/press_release/meity-unveils-india-ai-governance-guidelines-under-indiaai-mission-to-ensure-safe-inclusive-and-responsible-adoption-of-artificial-intelligence-across-sectors/
+    severity: low
+    check_type: hybrid
+    detector: mechanism_present
+    detector_params: {kinds: [grievance_channel], label: "a grievance / complaint channel", applies_if: llm}
+    question: Is there a published, accessible way to complain about an AI-driven outcome, with a named owner and response time?
+    why_it_matters: Reported summaries of the guidelines ask developers and deployers to provide an accessible grievance redressal mechanism.
+    remediation: Add a "Report a problem with this answer" link that creates a ticket with the conversation id (not the content).
+    tags: [grievance, voluntary]
+
+  - id: INAI-LOG-01
+    title: AI decisions logged for accountability
+    reference: "India AI Governance Guidelines (MeitY, Nov 2025): accountability principle; AI incident reporting"
+    reference_verified: false
+    source_url: https://negd.gov.in/press_release/meity-unveils-india-ai-governance-guidelines-under-indiaai-mission-to-ensure-safe-inclusive-and-responsible-adoption-of-artificial-intelligence-across-sectors/
+    severity: low
+    check_type: hybrid
+    detector: mechanism_present
+    detector_params: {kinds: [ai_decision_logged, audit_logging], label: "logging of AI decisions", applies_if: llm}
+    question: Do you keep a log of AI decisions (model, time, input reference, outcome) that lets you investigate incidents without storing raw personal data?
+    why_it_matters: Accountability and incident reporting depend on being able to reconstruct what the AI did.
+    remediation: Log one structured event per AI decision with ids and hashes, not prompt text.
+    tags: [logging, voluntary]
+
+  - id: INAI-RISK-01
+    title: AI risk assessment and red-teaming for high-risk uses
+    reference: "India AI Governance Guidelines (MeitY, Nov 2025): risk mitigation; voluntary frameworks and red-teaming"
+    reference_verified: false
+    source_url: https://negd.gov.in/press_release/meity-unveils-india-ai-governance-guidelines-under-indiaai-mission-to-ensure-safe-inclusive-and-responsible-adoption-of-artificial-intelligence-across-sectors/
+    severity: low
+    check_type: manual
+    question: For AI features that affect people's access to credit, jobs, health or services, have you documented a risk assessment and tested for harmful or biased outputs?
+    why_it_matters: The guidelines expect stricter testing and documentation for higher-risk applications.
+    remediation: Keep a one-page risk assessment per AI feature and an evaluation set that includes misuse cases.
+    tags: [governance, voluntary]
+
+  - id: INAI-TR-01
+    title: Transparency report on AI use
+    reference: "India AI Governance Guidelines (MeitY, Nov 2025): transparency reports (as reported)"
+    reference_verified: false
+    source_url: https://negd.gov.in/press_release/meity-unveils-india-ai-governance-guidelines-under-indiaai-mission-to-ensure-safe-inclusive-and-responsible-adoption-of-artificial-intelligence-across-sectors/
+    severity: low
+    check_type: manual
+    question: Do you publish what AI systems you use, for what, which providers, and how users can opt out or complain?
+    why_it_matters: Reported summaries say the guidelines encourage published transparency reports.
+    remediation: Add an "AI at <company>" page linked from the privacy notice.
+    tags: [transparency, voluntary]
+
+  - id: INAI-SGI-01
+    title: AI-generated media prominently labelled (synthetically generated information)
+    reference: "IT (Intermediary Guidelines and Digital Media Ethics Code) Amendment Rules, 2026 (labelling of synthetically generated information); rule number to verify"
+    reference_verified: false
+    source_url: https://www.meity.gov.in/
+    severity: medium
+    check_type: hybrid
+    detector: mechanism_present
+    detector_params: {kinds: [ai_content_marked], label: "labelling / metadata on AI-generated media", applies_if: ai_media}
+    question: If users can create or share AI-generated images, audio or video through your service, is each item prominently labelled and does it carry identifying metadata?
+    why_it_matters: >
+      The 2026 amendment (in force 20 Feb 2026 per news reports) requires intermediaries to ensure
+      synthetically generated information is prominently labelled. Applies to intermediaries that
+      enable creation or sharing of such content.
+    remediation: Add a visible "AI-generated" label and embedded metadata (C2PA) to generated media at creation time.
+    tags: [generative, labelling, mandatory]
+    effective_date: 2026-02-20
+    status: in_force
+
+  - id: INAI-SGI-02
+    title: Declaration and verification of AI-generated uploads
+    reference: "IT (Intermediary Guidelines and Digital Media Ethics Code) Amendment Rules, 2026 (user declaration of synthetic content; significant social media intermediaries); rule number to verify"
+    reference_verified: false
+    source_url: https://www.meity.gov.in/
+    severity: low
+    check_type: manual
+    question: If you are a social media intermediary, do you ask uploaders to declare AI-generated content and take reasonable technical measures to verify the declaration?
+    why_it_matters: News reports describe declaration and verification duties for significant social media intermediaries; scope to be confirmed.
+    remediation: Add an "AI-generated" toggle on upload, store it with the item, and label accordingly.
+    tags: [generative, labelling, mandatory]
+    effective_date: 2026-02-20
+    status: in_force

@@ -1,0 +1,132 @@
+# EU Artificial Intelligence Act, Regulation (EU) 2024/1689, code-relevant subset.
+# Dates reflect the Digital Omnibus on AI as reported by FPF, Orrick and Pinsent Masons (2026):
+# Annex III high-risk obligations from 2 Dec 2027, Annex I from 2 Aug 2028, Art. 50(2) marking for
+# systems already on the market by 2 Dec 2026. The amending text was not read from the Official
+# Journal, so every reference is reference_verified: false (see docs/LEGAL_REVIEW_TODO.md).
+id: eu-ai-act
+name: EU AI Act (Regulation 2024/1689), code-relevant subset
+short_name: EU AI Act
+jurisdiction: EU
+version: "2024/1689 as amended by the Digital Omnibus on AI (2026)"
+source_url: https://eur-lex.europa.eu/eli/reg/2024/1689/oj
+description: >
+  Transparency for chatbots and AI-generated content (Art. 50), plus logging and human-oversight
+  hooks that high-risk systems will need (Art. 12, 14). Applies when AI systems or outputs are
+  placed on the EU market.
+status: upcoming
+effective_date: 2026-08-02
+applies_to: [selling-to-eu, ai-saas]
+
+rules:
+  - id: EUAI-T-01
+    title: Chatbot tells users they are interacting with an AI
+    reference: "Regulation (EU) 2024/1689, Art. 50(1) (inform natural persons that they are interacting with an AI system)"
+    reference_verified: false
+    source_url: https://eur-lex.europa.eu/eli/reg/2024/1689/oj
+    severity: medium
+    check_type: automated
+    detector: mechanism_present
+    detector_params: {kinds: [ai_disclosure], label: "an AI-interaction disclosure in the UI", applies_if: chat_ui}
+    why_it_matters: People must be told they are talking to an AI unless it is obvious from context. A chat UI with no disclosure string is the common gap.
+    remediation: Show "You're chatting with an AI assistant" in the chat header or first message, and in any voice greeting.
+    tags: [transparency, chatbot]
+    effective_date: 2026-08-02
+
+  - id: EUAI-T-02
+    title: AI-generated media marked in a machine-readable way
+    reference: "Regulation (EU) 2024/1689, Art. 50(2) (outputs marked in a machine-readable format and detectable as artificially generated)"
+    reference_verified: false
+    source_url: https://eur-lex.europa.eu/eli/reg/2024/1689/oj
+    severity: medium
+    check_type: hybrid
+    detector: mechanism_present
+    detector_params: {kinds: [ai_content_marked], label: "machine-readable AI-content marking (C2PA, SynthID, metadata)", applies_if: ai_media}
+    question: Is every AI-generated image, audio, video or text output marked with machine-readable metadata or a watermark that identifies it as AI-generated?
+    why_it_matters: Providers of generative systems must mark outputs so they can be detected as AI-generated.
+    remediation: Attach C2PA content credentials or IPTC digitalSourceType=trainedAlgorithmicMedia metadata; prefer models that embed SynthID.
+    tags: [transparency, generative]
+    effective_date: 2026-12-02
+
+  - id: EUAI-T-03
+    title: Deepfake and AI-generated public-interest text disclosed
+    reference: "Regulation (EU) 2024/1689, Art. 50(4) (deployers disclose deep fakes and AI-generated text published on matters of public interest)"
+    reference_verified: false
+    source_url: https://eur-lex.europa.eu/eli/reg/2024/1689/oj
+    severity: low
+    check_type: manual
+    question: If you publish AI-generated or manipulated images/video/audio of real people, or AI-written text on matters of public interest, is it visibly labelled?
+    why_it_matters: Deployers must disclose deep fakes and certain AI-generated text.
+    remediation: Add a visible "AI-generated" label next to such content and keep an editorial-review record where applicable.
+    tags: [transparency, generative]
+    effective_date: 2026-08-02
+
+  - id: EUAI-LOG-01
+    title: Automatic logging of AI decisions
+    reference: "Regulation (EU) 2024/1689, Art. 12 (record-keeping: automatic recording of events over the lifetime of high-risk systems)"
+    reference_verified: false
+    source_url: https://eur-lex.europa.eu/eli/reg/2024/1689/oj
+    severity: medium
+    check_type: hybrid
+    detector: mechanism_present
+    detector_params: {kinds: [ai_decision_logged, audit_logging], label: "event logging around AI decisions", applies_if: llm}
+    question: For AI features that make or support decisions about people, do you log each decision (time, input reference, model/version, output, reviewer) without storing raw personal data?
+    why_it_matters: High-risk systems must record events automatically so decisions can be traced and audited. Building this in now is cheap.
+    remediation: Log a decision event per AI call (request id, model id, prompt hash, output summary, user action) to an append-only store.
+    tags: [logging, high-risk]
+    effective_date: 2027-12-02
+
+  - id: EUAI-HO-01
+    title: Human oversight hooks for AI decisions
+    reference: "Regulation (EU) 2024/1689, Art. 14 (human oversight of high-risk AI systems)"
+    reference_verified: false
+    source_url: https://eur-lex.europa.eu/eli/reg/2024/1689/oj
+    severity: medium
+    check_type: hybrid
+    detector: mechanism_present
+    detector_params: {kinds: [human_oversight, llm_tool_gated], label: "a human review / override path", applies_if: llm}
+    question: Can a human review, override or stop the AI's output before it affects a person (e.g. a credit, hiring or eligibility decision)?
+    why_it_matters: High-risk systems must be designed so humans can oversee them, interpret outputs and intervene.
+    remediation: Route consequential AI outputs through a review queue with approve/override, and add a stop switch.
+    tags: [oversight, high-risk]
+    effective_date: 2027-12-02
+
+  - id: EUAI-RISK-01
+    title: Use case classified against Annex III (high-risk)
+    reference: "Regulation (EU) 2024/1689, Art. 6 and Annex III (high-risk use cases)"
+    reference_verified: false
+    source_url: https://eur-lex.europa.eu/eli/reg/2024/1689/oj
+    severity: high
+    check_type: manual
+    question: Have you assessed whether any AI feature falls under Annex III (e.g. creditworthiness, employment, education, essential services) and documented the outcome?
+    why_it_matters: High-risk classification brings risk management, data governance, documentation, logging and oversight obligations.
+    remediation: Record a classification memo per AI feature; if high-risk, plan for conformity assessment before 2 Dec 2027.
+    tags: [governance, high-risk]
+    effective_date: 2027-12-02
+
+  - id: EUAI-PROH-01
+    title: No prohibited AI practices
+    reference: "Regulation (EU) 2024/1689, Art. 5 (prohibited AI practices)"
+    reference_verified: false
+    source_url: https://eur-lex.europa.eu/eli/reg/2024/1689/oj
+    severity: critical
+    check_type: manual
+    question: Have you confirmed no feature performs a prohibited practice (e.g. manipulative techniques, social scoring, emotion recognition at work or school, untargeted facial-image scraping)?
+    why_it_matters: Prohibitions have applied since 2 February 2025 and carry the highest fines.
+    remediation: Review features against Art. 5 and remove any that match.
+    tags: [governance]
+    effective_date: 2025-02-02
+    status: in_force
+
+  - id: EUAI-LIT-01
+    title: AI literacy of staff
+    reference: "Regulation (EU) 2024/1689, Art. 4 (AI literacy)"
+    reference_verified: false
+    source_url: https://eur-lex.europa.eu/eli/reg/2024/1689/oj
+    severity: low
+    check_type: manual
+    question: Have staff who build or operate your AI systems received AI-literacy training proportionate to their role?
+    why_it_matters: Providers and deployers must take measures to ensure a sufficient level of AI literacy (applies from 2 February 2025).
+    remediation: Run and record a short training on model limits, data handling and escalation.
+    tags: [governance]
+    effective_date: 2025-02-02
+    status: in_force

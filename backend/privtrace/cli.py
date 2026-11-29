@@ -44,13 +44,65 @@ def packs_list(
     if not packs:
         console.print("[yellow]No packs found.[/yellow]")
         return
-    table = Table("id", "name", "jurisdiction", "version", "auto", "hybrid", "manual")
+    table = Table("id", "name", "jurisdiction", "status", "next date", "auto", "hybrid", "manual")
     for p in packs.values():
         s = p.summary()
         table.add_row(
-            s["id"], s["name"], s["jurisdiction"], s["version"],
+            s["id"], s["name"], s["jurisdiction"], s["status"], s["next_effective_date"] or "",
             str(s["automated"]), str(s["hybrid"]), str(s["manual"]),
         )
+    console.print(table)
+
+
+@packs_app.command("validate")
+def packs_validate(
+    packs_dir: Path | None = typer.Option(None, help="Override the packs directory."),
+) -> None:
+    """Validate every pack (schema, detectors, effective dates) and every sector profile. Exit 1 on error."""
+    from privtrace.packs.profiles import load_profiles
+
+    try:
+        packs = load_packs(packs_dir)
+    except PackLoadError as e:
+        console.print(f"[red]invalid:[/red] {e}")
+        raise typer.Exit(1) from e
+    problems = [f"{r.id}: no effective_date (rule or pack)" for p in packs.values() for r in p.rules
+                if p.rule_effective_date(r) is None]
+    for prof in load_profiles():
+        problems += [f"profile {prof.id}: unknown pack {x}" for x in prof.packs if x not in packs]
+    for msg in problems:
+        console.print(f"[red]invalid:[/red] {msg}")
+    if problems:
+        raise typer.Exit(1)
+    n = sum(len(p.rules) for p in packs.values())
+    console.print(f"[green]ok[/green] · {len(packs)} packs · {n} rules · {len(load_profiles())} profiles")
+
+
+@packs_app.command("schema")
+def packs_schema(
+    out: Path = typer.Option(Path(__file__).resolve().parents[2] / "packs" / "pack.schema.json", help="Output file."),
+) -> None:
+    """Write the JSON Schema for pack YAML files (for editor validation)."""
+    import json
+
+    from privtrace.packs.schema import Pack
+
+    schema = Pack.model_json_schema()
+    schema["$schema"] = "https://json-schema.org/draft/2020-12/schema"
+    schema["title"] = "PrivTrace compliance pack"
+    out.write_text(json.dumps(schema, indent=2) + chr(10), encoding="utf-8")
+    console.print(f"wrote {out}")
+
+
+@packs_app.command("profiles")
+def packs_profiles() -> None:
+    """List sector profiles (presets of packs)."""
+    from privtrace.packs.profiles import load_profiles
+
+    _utf8_stdout()
+    table = Table("id", "name", "packs")
+    for prof in load_profiles():
+        table.add_row(prof.id, prof.name, ", ".join(prof.packs))
     console.print(table)
 
 
@@ -624,6 +676,7 @@ def baseline_update(
 def init(
     path: Path = typer.Option(Path(".privtrace.yml"), "--path", help="Where to write the config."),
     packs: str | None = typer.Option(None, help="Comma-separated packs (skips the pack question)."),
+    profile: str | None = typer.Option(None, help="Sector profile id (see `privtrace packs profiles`); pre-selects packs."),
     answer: list[str] = typer.Option([], "--answer", help="RULE_ID=yes|no|not_sure (repeatable, skips that question)."),
     skip_checklist: bool = typer.Option(False, "--skip-checklist", help="Do not ask the manual checklist questions."),
     min_score: float | None = typer.Option(None, help="Overall score threshold for the gate."),
@@ -646,13 +699,33 @@ def init(
         console.print(f"[red]error:[/red] {e}")
         raise typer.Exit(2) from e
 
-    interactive = packs is None
+    from privtrace.packs.profiles import get_profile, load_profiles
+
+    interactive = packs is None and profile is None
+    default_packs = "dpdp-2023,certin-2022,security-baseline"
+    if profile is not None:
+        prof = get_profile(profile)
+        if prof is None:
+            console.print(f"[red]error:[/red] unknown profile {profile!r}; available: "
+                          + ", ".join(p.id for p in load_profiles()))
+            raise typer.Exit(2)
+        default_packs = ",".join(prof.packs)
+        if packs is None:
+            packs = default_packs
     if packs is None:
         console.rule("PrivTrace init")
+        profiles = load_profiles()
+        if profiles:
+            console.print("Sector profiles:")
+            for i, prof in enumerate(profiles, 1):
+                console.print(f"  [bold]{i}[/bold]. {escape(prof.name)} [dim]({', '.join(prof.packs)})[/dim]")
+            pick = typer.prompt("Pick a profile number (Enter to choose packs yourself)", default="", show_default=False).strip()
+            if pick.isdigit() and 1 <= int(pick) <= len(profiles):
+                default_packs = ",".join(profiles[int(pick) - 1].packs)
         for p in all_packs.values():
-            console.print(f"  [bold]{p.id}[/bold]  {escape(p.name)} [dim]({p.jurisdiction}, {len(p.rules)} rules)[/dim]")
-        packs = typer.prompt("Which packs apply to this repository? (comma-separated)",
-                             default="dpdp-2023,certin-2022,security-baseline")
+            console.print(f"  [bold]{p.id}[/bold]  {escape(p.name)} [dim]({p.jurisdiction}, {p.status.value}, {len(p.rules)} rules)[/dim]")
+        packs = typer.prompt("Which packs apply to this repository? (comma-separated, edit freely)",
+                             default=default_packs)
     try:
         ids = resolve_pack_ids(packs.split(","), all_packs)
     except PackLoadError as e:

@@ -11,6 +11,10 @@ description: >
   corporates: clock synchronisation, 6-hour incident reporting, a point of contact,
   180-day log retention within India, and record-keeping for some providers.
 
+status: in_force
+effective_date: 2022-06-28
+applies_to: [all]
+
 rules:
   - id: CERTIN-LOG-01
     title: Logging of ICT systems enabled

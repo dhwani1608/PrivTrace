@@ -12,7 +12,7 @@ Fix them in this order:
 6. Erasure does not reach every store holding personal data (critical) in `app/main.py`
 7. .env file committed to the repository (high) in `.env`
 
-20 more finding(s) are not included in this prompt (this prompt is capped to keep it small enough for an AI coding tool). Re-run PrivTrace after these are fixed to get the next batch.
+23 more finding(s) are not included in this prompt (this prompt is capped to keep it small enough for an AI coding tool). Re-run PrivTrace after these are fixed to get the next batch.
 
 ---
 

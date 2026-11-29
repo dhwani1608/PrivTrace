@@ -108,6 +108,12 @@ def create_app(sessionmaker_: sessionmaker[Session] | None = None, run_inline: b
     def list_packs() -> list[dict[str, object]]:
         return [p.summary() for p in packs_or_500().values()]
 
+    @app.get("/api/profiles")
+    def list_profiles() -> list[dict[str, object]]:
+        from privtrace.packs.profiles import load_profiles
+
+        return [p.model_dump() for p in load_profiles()]
+
     @app.get("/api/checklist")
     def checklist(packs: str) -> list[dict[str, object]]:
         all_packs = packs_or_500()

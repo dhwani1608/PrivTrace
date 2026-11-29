@@ -8,6 +8,7 @@ from pathlib import Path
 
 from privtrace.scanner.detectors.pii_names import classify_name
 from privtrace.scanner.detectors.text_detectors import run_text_detectors
+from privtrace.scanner.extra import python_facts, text_facts
 from privtrace.scanner.facts import CodeFacts, ConfigFact, FunctionInfo, Location
 from privtrace.scanner.fetch import is_text_candidate, iter_files, read_text
 from privtrace.scanner.flow.taint import FunctionAnalyzer, FunctionRef, Index, analyze_functions, loc
@@ -44,6 +45,7 @@ def analyze_path(root: Path, root_name: str | None = None) -> CodeFacts:
         facts.files_scanned += 1
         facts.detections.extend(run_text_detectors(rel, text))
         _config_text_checks(rel, text, facts)
+        facts.config.extend(text_facts(rel, text))
         parser = PARSERS.get(abspath.suffix)
         if parser:
             mod = parser.parse(rel, text)
@@ -53,6 +55,7 @@ def analyze_path(root: Path, root_name: str | None = None) -> CodeFacts:
                 modules.append(mod)
     facts.python_files = len(modules)
     if not modules:
+        facts.config = _dedupe_config(facts.config)
         return facts
 
     index = _build_index(modules)
@@ -78,6 +81,7 @@ def analyze_path(root: Path, root_name: str | None = None) -> CodeFacts:
         _module_checks(mod, facts)
 
     facts.sinks.sort(key=lambda s: (s.location.file, s.location.line, s.kind))
+    python_facts(modules, facts)
     facts.config = _dedupe_config(facts.config)
     return facts
 
