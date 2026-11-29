@@ -54,7 +54,7 @@ Status legend: ✅ done · 🟡 partial (see notes) · ⬜ not started
 | 5 | Breach Blast Radius | ✅ simulator + cited DPDP/GDPR maxima + reduce-the-radius + Rule 7 drafts (en template; hi/gu via Gemini, live-tested) |
 | 6 | MCP server | ✅ stdio + HTTP, 5 read-only tools, allowlist, no network; stdio round trip tested |
 | 7 | Readiness timeline + Ask PrivTrace + notice generator | ✅ live-tested on Vertex (grounded, cited answers); notice en template + hi/gu via Gemini |
-| 8 | Scale-ready architecture | ⬜ |
+| 8 | Scale-ready architecture | ✅ code + infra scripts (Jobs/PubSub/GCS/BigQuery/dashboard); not applied to the live project (Needs DV) |
 | 9 | GTM + velocity surfaces | ⬜ |
 
 ## 4. Decisions
@@ -187,6 +187,18 @@ Status legend: ✅ done · 🟡 partial (see notes) · ⬜ not started
     and contacts can't be read from code, so they stay `[PLACEHOLDERS]`. Engineering notes in the
     draft call out gaps (missing withdraw path, incomplete erasure) before anything is promised to users.
 
+42. **Pub/Sub push → Cloud Run Jobs, with `inline` as the default.** Pub/Sub gives retries and a
+    dead-letter topic without a worker fleet; the push endpoint verifies the OIDC token and is hidden
+    (404) unless configured. `inline` keeps local and docker compose unchanged.
+43. **All Google APIs over REST + ADC** (Run Admin, Pub/Sub, GCS, BigQuery, KMS). This avoids five client
+    libraries in the image, and fake sessions make it all testable offline.
+44. **No Memorystore.** Pub/Sub is the queue and nothing needs a shared cache. Revisit when per-tenant
+    quotas need sub-second counters.
+45. **BigQuery rows are anonymised by construction** (salted hash, day, size buckets, statuses), and
+    the readiness report suppresses per-rule stats below 5 scans.
+46. **I did not apply the scale-out infra to the live project.** It needs billing restored, and it changes
+    production; `deploy/setup_scale.sh` is ready to run.
+
 ## 5. Needs DV
 
 - **GCP billing:** settle the outstanding balance on the billing account behind project `privtrace`
@@ -208,5 +220,7 @@ Status legend: ✅ done · 🟡 partial (see notes) · ⬜ not started
   `config/pricing.yaml` so autopilot cost per fix on the default model is computed.
 - **Service account role:** grant the Cloud Run service account `roles/aiplatform.user` (Vertex) if it
   lacks Editor.
+- **Run `deploy/setup_scale.sh`** after billing is restored (jobs, Pub/Sub, bucket, BigQuery, dashboard,
+  uptime), then migrate SQLite → Cloud SQL (`docs/DEPLOY_GCP.md` §2) so history survives restarts.
 - **Legal text download:** fetch the DPDP Rules 2025 gazette PDF and the DPDP Act PDF from
   meity.gov.in yourself (they block automated clients) so the rule numbers can be verified.

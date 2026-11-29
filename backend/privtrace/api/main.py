@@ -27,7 +27,6 @@ from privtrace.api.feedback import (
 )
 from privtrace.api.jobs import load_result, run_autopilot_job, run_job
 from privtrace.core.config import get_settings
-from privtrace.core.redaction import install_log_redaction
 from privtrace.db.models import AutopilotRecord, CertificateRecord, CiRunRecord, ScanRecord
 from privtrace.db.session import get_sessionmaker
 from privtrace.models.enums import CheckType, ManualAnswerValue
@@ -76,7 +75,10 @@ def _status(rec: ScanRecord) -> ScanStatus:
 
 def create_app(sessionmaker_: sessionmaker[Session] | None = None, run_inline: bool = False) -> FastAPI:
     settings = get_settings()
-    install_log_redaction()
+    from privtrace.core.logging import setup_logging, trace_from_header, trace_id
+    from privtrace.dispatch import dispatch_or_inline
+
+    setup_logging()  # redaction filter always; JSON + trace ids on Cloud Run
     app = FastAPI(title="PrivTrace API", version=__version__, description="Multi-framework compliance scanner. " + DISCLAIMER)
     app.add_middleware(
         CORSMiddleware, allow_origins=settings.cors_origins,
@@ -91,6 +93,40 @@ def create_app(sessionmaker_: sessionmaker[Session] | None = None, run_inline: b
             return load_packs()
         except PackLoadError as e:
             raise HTTPException(500, str(e)) from e
+
+    @app.middleware("http")
+    async def _trace(request: Request, call_next):
+        token = trace_id.set(trace_from_header(request.headers.get("x-cloud-trace-context")))
+        try:
+            return await call_next(request)
+        finally:
+            trace_id.reset(token)
+
+    @app.post("/internal/dispatch", include_in_schema=False)
+    async def pubsub_push(request: Request, authorization: str | None = Header(None)) -> dict[str, object]:
+        """Pub/Sub push endpoint (PRIVTRACE_DISPATCH=pubsub): verifies the push OIDC token, starts the Cloud Run Job."""
+        import os
+
+        from privtrace.dispatch import Dispatcher
+
+        audience = os.environ.get("PRIVTRACE_PUSH_AUDIENCE")
+        if not audience:
+            raise HTTPException(404, "not found")
+        try:
+            from google.auth.transport import requests as ga_requests
+            from google.oauth2 import id_token
+
+            claims = id_token.verify_oauth2_token((authorization or "").removeprefix("Bearer ").strip(),
+                                                  ga_requests.Request(), audience=audience)
+            if claims.get("email") != os.environ.get("PRIVTRACE_PUSH_SA", claims.get("email")):
+                raise ValueError("unexpected push identity")
+        except Exception as e:
+            raise HTTPException(401, "invalid push token") from e
+        try:
+            execution = Dispatcher().handle_push(await request.json())
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e  # 4xx: Pub/Sub sends it to the dead-letter topic
+        return {"execution": execution}
 
     @app.get("/health")
     def health() -> dict[str, object]:
@@ -205,7 +241,8 @@ def create_app(sessionmaker_: sessionmaker[Session] | None = None, run_inline: b
         if run_inline:
             run_job(sm(), scan_id, zip_bytes, use_ai)
         else:
-            background.add_task(run_job, sm(), scan_id, zip_bytes, use_ai)
+            dispatch_or_inline("scan", scan_id, lambda: run_job(sm(), scan_id, zip_bytes, use_ai),
+                               lambda f: background.add_task(f), zip_bytes=zip_bytes, use_ai=use_ai)
         return status
 
     @app.post("/api/scans/{scan_id}/rescan", status_code=202)
@@ -226,7 +263,7 @@ def create_app(sessionmaker_: sessionmaker[Session] | None = None, run_inline: b
         if run_inline:
             run_job(sm(), new_id)
         else:
-            background.add_task(run_job, sm(), new_id)
+            dispatch_or_inline("scan", new_id, lambda: run_job(sm(), new_id), lambda f: background.add_task(f))
         return status
 
     @app.get("/api/scans")
@@ -491,7 +528,10 @@ def create_app(sessionmaker_: sessionmaker[Session] | None = None, run_inline: b
         if run_inline:
             run_autopilot_job(sm(), str(out["id"]), top, body.rule_ids)
         else:
-            background.add_task(run_autopilot_job, sm(), str(out["id"]), top, body.rule_ids)
+            rid = str(out["id"])
+            dispatch_or_inline("autopilot", rid, lambda: run_autopilot_job(sm(), rid, top, body.rule_ids),
+                               lambda f: background.add_task(f), autopilot_top=top,
+                               autopilot_rule_ids=",".join(body.rule_ids or []) or None)
         return out
 
     @app.get("/api/autopilot/{run_id}")

@@ -4,7 +4,8 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
-    PRIVTRACE_PACKS_DIR=/app/packs
+    PRIVTRACE_PACKS_DIR=/app/packs \
+    PRIVTRACE_CONFIG_DIR=/app/config
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends git \
@@ -16,6 +17,8 @@ COPY backend/privtrace backend/privtrace
 RUN pip install ./backend
 
 COPY packs packs
+COPY config config
+COPY evals evals
 
 RUN useradd --create-home privtrace
 USER privtrace

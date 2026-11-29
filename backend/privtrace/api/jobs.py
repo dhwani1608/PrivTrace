@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from pathlib import Path
 
 from sqlalchemy.orm import Session, sessionmaker
@@ -75,6 +76,12 @@ def record_scan_metrics(sm: sessionmaker[Session], scan_id: str, source_type: st
                 ai_calls=len(result.ai_usage), ai_cost_usd=sum(u.get("cost_usd") or 0 for u in result.ai_usage),
                 rule_status_json=json.dumps({r.rule_id: r.status.value for r in result.results})))
             s.commit()
+        table = os.environ.get("PRIVTRACE_BQ_TABLE")
+        if table:  # anonymised export (no repo names, paths or code)
+            from privtrace.analytics import anonymise, export_bigquery
+
+            with sm() as s:
+                export_bigquery([anonymise(s.get(ScanMetricsRecord, scan_id))], table)
     except Exception:  # pragma: no cover - metrics are best effort
         log.exception("could not record metrics for scan %s", scan_id)
 

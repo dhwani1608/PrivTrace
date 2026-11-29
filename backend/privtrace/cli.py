@@ -909,6 +909,27 @@ def mcp(
         server.run("stdio")
 
 
+@app.command("export-metrics")
+def export_metrics(
+    table: str = typer.Option(..., help="BigQuery table 'project.dataset.table' (schema: deploy/bigquery_schema.json)."),
+    days: int = typer.Option(30, help="Export scans from the last N days."),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Print the anonymised rows instead of sending them."),
+) -> None:
+    """Export anonymised scan metrics (no repo names, paths or code) to BigQuery."""
+    import json as _json
+    from datetime import UTC, datetime, timedelta
+
+    from privtrace.analytics import anonymise, export_bigquery, load_rows
+    from privtrace.db.session import get_sessionmaker
+
+    rows = [anonymise(r) for r in load_rows(get_sessionmaker(), datetime.now(UTC) - timedelta(days=days))]
+    if dry_run:
+        console.print_json(_json.dumps(rows[:5]))
+        console.print(f"{len(rows)} row(s)")
+        return
+    console.print(f"exported {export_bigquery(rows, table)} row(s) to {table}")
+
+
 @app.command("economics-doc")
 def economics_doc(
     out: Path = typer.Option(Path(__file__).resolve().parents[2] / "docs" / "UNIT_ECONOMICS.md", help="Output file."),
