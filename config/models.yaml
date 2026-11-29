@@ -1,0 +1,36 @@
+# Which Gemini model handles which task. Never hardcode model ids in code: change them here.
+# Model ids checked against the Gemini API model list (models.list) on 2026-11-29; the 2.5 family
+# is being retired, so tasks use current 3.x models. Per-task env override: PRIVTRACE_MODEL_<TASK>
+# (e.g. PRIVTRACE_MODEL_AUTOPILOT=gemini-2.5-pro). GEMINI_MODEL still overrides `explain` for
+# deployments configured before v3.
+
+# gemini_api: Google AI Studio key (GEMINI_API_KEY).
+# vertex: Vertex AI in asia-south1 with the service account (recommended for production, so
+#         customer snippets are processed in India). AI_BACKEND env var overrides this.
+backend: gemini_api
+vertex:
+  location: asia-south1          # Mumbai
+  project_env: GOOGLE_CLOUD_PROJECT
+
+tasks:
+  classify:      # bulk: is this field personal data? (cheapest tier)
+    model: gemini-3.5-flash-lite
+    max_output_tokens: 1024
+    temperature: 0.0
+  explain:       # per-finding explanation + suggested fix
+    model: gemini-3.8-flash
+    max_output_tokens: 1024
+    temperature: 0.2
+  autopilot:     # agent loop: plan + patch (pro tier)
+    model: gemini-3.1-pro-preview
+    max_output_tokens: 4096
+    temperature: 0.1
+    max_steps: 12
+  assistant:     # Ask PrivTrace (function calling over the scan)
+    model: gemini-3.8-flash
+    max_output_tokens: 1024
+    temperature: 0.1
+  drafting:      # notices and breach notices (structured output, 3 languages)
+    model: gemini-3.8-flash
+    max_output_tokens: 4096
+    temperature: 0.2

@@ -1,4 +1,4 @@
-import type { Answer, ChecklistItem, CiRepo, CiRun, PackSummary, SectorProfile, ScanResult, ScanStatus } from "./types";
+import type { Answer, AutopilotRun, ChecklistItem, CiRepo, CiRun, PackSummary, SectorProfile, ScanResult, ScanStatus } from "./types";
 
 const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? "";
 
@@ -39,6 +39,9 @@ export const api = {
     if (opts.baselineId) fd.set("baseline_id", opts.baselineId);
     return req<ScanStatus>("/api/scans", { method: "POST", body: fd });
   },
+  startAutopilot: (scanId: string, body: { top: number; rule_ids: string[] | null }) =>
+    req<AutopilotRun>(`/api/scans/${scanId}/autopilot`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+  autopilot: (runId: string) => req<AutopilotRun>(`/api/autopilot/${runId}`),
   rescan: (scanId: string) => req<ScanStatus>(`/api/scans/${scanId}/rescan`, { method: "POST" }),
   scan: (scanId: string) => req<ScanStatus>(`/api/scans/${scanId}`),
   report: (scanId: string) => req<ScanResult>(`/api/scans/${scanId}/report.json`),

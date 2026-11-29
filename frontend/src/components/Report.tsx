@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "../api";
 import type { PackScore, RuleResult, ScanResult, Severity, Status } from "../types";
+import { AutopilotButton, AutopilotPanel, AutopilotProvider, useAutopilot } from "./Autopilot";
 import FlowMap from "./FlowMap";
 import { ArrowChip, Diff, Gauge, Icon, SectionHead, SeverityBadge, StatusBadge, scoreColor } from "./ui";
 
@@ -193,6 +194,11 @@ function Block({ tone, icon, label, title, children }: { tone: string; icon: Par
   );
 }
 
+function FindingAutopilot({ ruleId }: { ruleId: string }) {
+  const { available } = useAutopilot();
+  return available ? <AutopilotButton compact ruleIds={[ruleId]} /> : null;
+}
+
 function FindingDetail({ r, packLabel, pos, onPrev, onNext }: {
   r: RuleResult; packLabel: string; pos?: string; onPrev?: () => void; onNext?: () => void;
 }) {
@@ -218,7 +224,10 @@ function FindingDetail({ r, packLabel, pos, onPrev, onNext }: {
           )}
         </div>
         <h3 className="mt-3 font-display text-2xl font-semibold leading-tight tracking-tight text-white">{r.title}</h3>
-        <div className="mt-1 font-mono text-xs text-zinc-500">{packLabel} · {r.rule_id}</div>
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+          <span className="font-mono text-xs text-zinc-500">{packLabel} · {r.rule_id}</span>
+          {r.status === "failed" && r.check_type !== "manual" && r.evidence.length > 0 && <FindingAutopilot ruleId={r.rule_id} />}
+        </div>
       </header>
 
       <div className="space-y-8 p-5 sm:p-6">
@@ -473,6 +482,7 @@ export default function Report({ result, canRescan, onRescan, onUploadFixed, onN
   const activePack = view.startsWith("pack:") ? result.pack_scores.find((p) => p.pack_id === view.slice(5)) : undefined;
 
   return (
+    <AutopilotProvider scanId={result.scan_id} canRun={canRescan}>
     <div className="space-y-6">
       {/* header */}
       <div className="flex flex-wrap items-end justify-between gap-6">
@@ -488,6 +498,7 @@ export default function Report({ result, canRescan, onRescan, onUploadFixed, onN
           {canRescan
             ? <button className="btn-primary" onClick={onRescan}><Icon name="refresh" size={16} /> Rescan after fixes</button>
             : <button className="btn-primary" onClick={onUploadFixed}><Icon name="upload" size={16} /> Upload fixed version</button>}
+          <AutopilotButton />
           {result.fix_all_prompt && <PromptActions text={result.fix_all_prompt} label="Copy fix-all prompt" title="Fix the top PrivTrace findings" />}
           <a className="btn-violet" href={api.reportPdfUrl(result.scan_id)} download={`privtrace-${result.scan_id}.pdf`}><Icon name="file" size={15} /> PDF report</a>
           <a className="btn-ghost" href={api.reportHtmlUrl(result.scan_id, true)}><Icon name="download" size={15} /> HTML</a>
@@ -500,6 +511,8 @@ export default function Report({ result, canRescan, onRescan, onUploadFixed, onN
         <Icon name="shield" size={18} className="mt-0.5 shrink-0 text-sun" />
         <p><b className="text-sun">Not legal advice.</b> {result.disclaimer}</p>
       </div>
+
+      <AutopilotPanel />
 
       <div className="grid gap-6 lg:grid-cols-[250px_minmax(0,1fr)]">
         {/* sidebar tabs */}
@@ -723,5 +736,6 @@ export default function Report({ result, canRescan, onRescan, onUploadFixed, onN
         </div>
       </div>
     </div>
+    </AutopilotProvider>
   );
 }

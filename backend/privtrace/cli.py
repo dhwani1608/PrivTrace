@@ -779,6 +779,11 @@ def init(
 def verify(
     config: Path = typer.Option(..., exists=True, dir_okay=False, help="Verify config YAML (see demo/verify-*.yaml)."),
     out: Path | None = typer.Option(None, help="Write the verify report as JSON."),
+    certificate: Path | None = typer.Option(None, help="On PASS, write a signed Erasure Proof Certificate (JSON + .html)."),
+    repo: str | None = typer.Option(None, help="Repository named on the certificate (default: git remote or folder)."),
+    commit: str | None = typer.Option(None, help="Commit SHA on the certificate (default: git rev-parse HEAD)."),
+    upload: str | None = typer.Option(None, help="PrivTrace server URL to publish the certificate at /verify/<id>."),
+    upload_token: str | None = typer.Option(None, envvar="PRIVTRACE_CI_TOKEN", help="Bearer token for --upload."),
 ) -> None:
     """Runtime deletion test: create a canary user, delete it, search every store for leftovers.
 
@@ -787,6 +792,7 @@ def verify(
     from privtrace.verify.canary import VerifyConfig, run_verify
 
     cfg = VerifyConfig.load(config)
+    _utf8_stdout()
     console.rule(f"PrivTrace verify · {cfg.name}")
     report = run_verify(cfg)
     if report.error:
@@ -800,7 +806,100 @@ def verify(
     console.print(f"canary: {report.canary} · user id: {report.user_id}")
     if out:
         out.write_text(report.model_dump_json(indent=2), encoding="utf-8")
+    if certificate and report.passed:
+        issue_and_publish_certificate(report, cfg, certificate, repo=repo, commit=commit, upload=upload, token=upload_token)
+    elif certificate:
+        console.print("[yellow]No certificate: verification did not pass.[/yellow]")
     raise typer.Exit(0 if report.passed else 1)
+
+
+def issue_and_publish_certificate(report, cfg, path: Path, *, repo: str | None, commit: str | None,
+                                  upload: str | None, token: str | None) -> None:
+    import subprocess
+
+    import httpx
+
+    from privtrace.verify.certificate import git_commit, issue_certificate, render_certificate_html
+    from privtrace.verify.signing import signer_from_settings
+
+    here = Path.cwd()
+    if repo is None:
+        try:
+            r = subprocess.run(["git", "config", "--get", "remote.origin.url"], capture_output=True, text=True, timeout=10)
+            repo = r.stdout.strip() or here.name
+        except OSError:
+            repo = here.name
+    cert = issue_certificate(report, signer_from_settings(), repo=repo, commit_sha=commit or git_commit(here), cfg=cfg)
+    path.write_text(cert.model_dump_json(indent=2), encoding="utf-8")
+    path.with_suffix(".html").write_text(render_certificate_html(cert), encoding="utf-8")
+    console.print(f"[green]Erasure Proof Certificate[/green] {cert.cert_id} signed with {cert.key_kind} key "
+                  f"{escape(cert.key_id)} → {path} (+ .html)")
+    if upload:
+        try:
+            r = httpx.post(upload.rstrip("/") + "/api/certificates", content=cert.model_dump_json(),
+                           headers={"Authorization": f"Bearer {token or ''}", "Content-Type": "application/json"}, timeout=30)
+            r.raise_for_status()
+            console.print(f"Published: {r.json()['url']}")
+        except httpx.HTTPError as e:
+            console.print(f"[yellow]warning:[/yellow] upload failed ({escape(str(e))[:200]})")
+
+
+@app.command()
+def autopilot(
+    path: Path = typer.Argument(Path("."), exists=True, file_okay=False, help="Repository to fix."),
+    packs: str | None = typer.Option(None, help="Comma-separated packs (default: from .privtrace.yml)."),
+    top: int = typer.Option(3, help="Fix the top N failing finding groups."),
+    rule: list[str] = typer.Option([], "--rule", help="Only these rule ids (repeatable)."),
+    out: Path = typer.Option(Path("privtrace-autopilot"), help="Where to write autopilot.patch and PR_BODY.md."),
+    pr: str | None = typer.Option(None, help="Open a PR on https://github.com/<owner>/<repo> through the GitHub App."),
+    no_ai: bool = typer.Option(False, "--no-ai", help="Use only deterministic fix templates."),
+    apply: bool = typer.Option(False, "--apply", help="Also apply the accepted changes to the working tree."),
+) -> None:
+    """Find → fix → prove: patch the top findings in a sandbox; keep only patches that re-scan clean."""
+    from privtrace.ai.router import ai_available, load_router
+    from privtrace.autopilot.agent import GeminiAgentModel
+    from privtrace.autopilot.pr import github_app_from_settings, render_pr_title, write_patch_bundle
+    from privtrace.autopilot.runner import run_autopilot
+
+    _utf8_stdout()
+    root = path.resolve()
+    all_packs = load_packs()
+    cfg = resolve_config(root, None, all_packs)
+    pack_ids = packs.split(",") if packs else (cfg.packs if cfg else ["dpdp", "security"])
+    task = load_router().task("autopilot")
+
+    def factory():
+        if no_ai or not ai_available():
+            return None
+        return GeminiAgentModel(task.model, max_output_tokens=task.max_output_tokens, temperature=task.temperature)
+
+    console.rule(f"PrivTrace Autopilot · {root.name}")
+    report = run_autopilot(root, pack_ids, top=top, rule_ids=rule or None, model_factory=factory,
+                           answers=cfg.manual_answers if cfg else None, max_steps=task.max_steps,
+                           on_stage=lambda s: console.print(f"[dim]· {s}[/dim]"))
+    t = Table("Rule(s)", "Result", "How", "Attempts", "Why")
+    for tr in report.targets:
+        style = "green" if tr.status == "fixed" else "yellow"
+        t.add_row(", ".join(tr.rule_ids), f"[{style}]{tr.status}[/{style}]", tr.strategy or "-", str(tr.attempts), escape(tr.reason[:120]))
+    console.print(t)
+    console.print(f"Score {report.before_score} → [bold]{report.after_score}[/bold] · {len(report.fixed)} fixed · model: {report.model or 'none (templates only)'}")
+    if not report.fixed:
+        raise typer.Exit(1)
+    patch, body = write_patch_bundle(report, out)
+    console.print(f"Wrote {patch} and {body}")
+    if apply:
+        for rel, text in report.file_contents.items():
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_text(text, encoding="utf-8")
+        console.print(f"Applied {len(report.file_contents)} file(s) to {root}")
+    if pr:
+        gh = github_app_from_settings()
+        if gh is None:
+            console.print("[yellow]No GitHub App credentials (PRIVTRACE_GITHUB_APP_ID / _PRIVATE_KEY): "
+                          "open the PR yourself with PR_BODY.md.[/yellow]")
+        else:
+            res = gh.open_pr(pr, report)
+            console.print(f"[green]Opened PR #{res.number}[/green] {res.url} ({escape(render_pr_title(report))})")
 
 
 @packs_app.command("legal-todo")

@@ -15,10 +15,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from privtrace import DISCLAIMER, __version__
-from privtrace.api.jobs import load_result, run_job
+from privtrace.api.jobs import load_result, run_autopilot_job, run_job
 from privtrace.core.config import get_settings
 from privtrace.core.redaction import install_log_redaction
-from privtrace.db.models import CiRunRecord, ScanRecord
+from privtrace.db.models import AutopilotRecord, CertificateRecord, CiRunRecord, ScanRecord
 from privtrace.db.session import get_sessionmaker
 from privtrace.models.enums import CheckType, ManualAnswerValue
 from privtrace.packs.loader import PackLoadError, load_packs, resolve_pack_ids
@@ -40,6 +40,11 @@ class ScanStatus(BaseModel):
     risk_level: str | None = None
     baseline_id: str | None = None
     created_at: str
+
+
+class AutopilotRequest(BaseModel):
+    top: int = 3
+    rule_ids: list[str] | None = None
 
 
 def _status(rec: ScanRecord) -> ScanStatus:
@@ -318,6 +323,123 @@ def create_app(sessionmaker_: sessionmaker[Session] | None = None, run_inline: b
                 q = q.where(CiRunRecord.ref == ref)
             recs = s.scalars(q.order_by(CiRunRecord.received_at.desc()).limit(min(limit, 500))).all()
             return [_run_summary(r) for r in recs]
+
+    # ---------------- Autopilot ----------------
+    def _autopilot_out(r: AutopilotRecord) -> dict[str, object]:
+        return {"id": r.id, "scan_id": r.scan_id, "status": r.status, "stage": r.stage, "message": r.message,
+                "pr_url": r.pr_url, "created_at": r.created_at.isoformat(),
+                "report": json.loads(r.report_json) if r.report_json else None, "pr_body": r.pr_body}
+
+    @app.post("/api/scans/{scan_id}/autopilot", status_code=202)
+    def start_autopilot(scan_id: str, body: AutopilotRequest, background: BackgroundTasks) -> dict[str, object]:
+        with sm()() as s:
+            scan = s.get(ScanRecord, scan_id)
+            if scan is None:
+                raise HTTPException(404, "scan not found")
+            if scan.source_type != "github":
+                raise HTTPException(400, "Autopilot needs a GitHub repository: uploaded code is deleted after the scan. "
+                                         "Run `privtrace autopilot <path>` locally instead.")
+            rec = AutopilotRecord(id=uuid.uuid4().hex[:12], scan_id=scan_id)
+            s.add(rec)
+            s.commit()
+            out = _autopilot_out(rec)
+        top = max(1, min(body.top, 10))
+        if run_inline:
+            run_autopilot_job(sm(), str(out["id"]), top, body.rule_ids)
+        else:
+            background.add_task(run_autopilot_job, sm(), str(out["id"]), top, body.rule_ids)
+        return out
+
+    @app.get("/api/autopilot/{run_id}")
+    def get_autopilot(run_id: str) -> dict[str, object]:
+        with sm()() as s:
+            rec = s.get(AutopilotRecord, run_id)
+            if rec is None:
+                raise HTTPException(404, "autopilot run not found")
+            return _autopilot_out(rec)
+
+    # ---------------- Erasure Proof Certificates ----------------
+    def _trusted_key_ids() -> set[str]:
+        from privtrace.verify.signing import LocalSigner
+
+        ids = {settings.kms_key_version} if settings.kms_key_version else set()
+        if settings.signing_key_file.exists():
+            ids.add(LocalSigner(settings.signing_key_file).key_id)
+        return ids
+
+    def _load_cert(cert_id: str):
+        from privtrace.verify.certificate import ErasureCertificate
+
+        with sm()() as s:
+            rec = s.get(CertificateRecord, cert_id)
+            if rec is None:
+                raise HTTPException(404, "certificate not found")
+            return ErasureCertificate.model_validate_json(rec.cert_json)
+
+    @app.post("/api/certificates", status_code=201)
+    async def upload_certificate(request: Request, authorization: str | None = Header(None)) -> dict[str, object]:
+        import hmac
+
+        from pydantic import ValidationError
+
+        from privtrace.verify.certificate import ErasureCertificate
+
+        token = settings.ci_upload_token
+        if not token:
+            raise HTTPException(503, "certificate uploads are disabled on this server (set PRIVTRACE_CI_TOKEN)")
+        if not hmac.compare_digest((authorization or "").removeprefix("Bearer ").strip().encode(), token.encode()):
+            raise HTTPException(401, "invalid or missing token")
+        body = await request.body()
+        if len(body) > 200_000:
+            raise HTTPException(413, "certificate too large")
+        try:
+            cert = ErasureCertificate.model_validate_json(body)
+        except ValidationError as e:
+            raise HTTPException(422, f"not an Erasure Proof Certificate: {e.errors()[0]['msg']}") from e
+        if not cert.signature_valid():
+            raise HTTPException(422, "signature does not verify")
+        if cert.key_id not in _trusted_key_ids():
+            raise HTTPException(422, "certificate was not signed by this server's key")
+        with sm()() as s:
+            if s.get(CertificateRecord, cert.cert_id) is None:
+                s.add(CertificateRecord(id=cert.cert_id, issued_at=cert.issued_at, repo=cert.repo[:300],
+                                        commit_sha=cert.commit_sha, key_id=cert.key_id, cert_json=cert.model_dump_json()))
+                s.commit()
+        return {"cert_id": cert.cert_id, "url": f"{settings.public_base_url.rstrip('/')}/verify/{cert.cert_id}"}
+
+    @app.post("/api/certificates/verify")
+    async def verify_any_certificate(request: Request) -> dict[str, object]:
+        """Check any certificate JSON without storing it."""
+        from pydantic import ValidationError
+
+        from privtrace.verify.certificate import ErasureCertificate
+
+        try:
+            cert = ErasureCertificate.model_validate_json(await request.body())
+        except ValidationError as e:
+            raise HTTPException(422, "not an Erasure Proof Certificate") from e
+        return {"cert_id": cert.cert_id, "signature_valid": cert.signature_valid(),
+                "trusted_key": cert.key_id in _trusted_key_ids(), "key_kind": cert.key_kind, "result": cert.result}
+
+    @app.get("/api/certificates")
+    def list_certificates(limit: int = 50) -> list[dict[str, object]]:
+        with sm()() as s:
+            recs = s.scalars(select(CertificateRecord).order_by(CertificateRecord.issued_at.desc()).limit(min(limit, 200))).all()
+            return [{"cert_id": r.id, "issued_at": r.issued_at.isoformat(), "repo": r.repo, "commit_sha": r.commit_sha} for r in recs]
+
+    @app.get("/api/certificates/{cert_id}")
+    def get_certificate(cert_id: str) -> dict[str, object]:
+        cert = _load_cert(cert_id)
+        return {**cert.model_dump(mode="json"), "verification": {
+            "signature_valid": cert.signature_valid(), "trusted_key": cert.key_id in _trusted_key_ids()}}
+
+    @app.get("/verify/{cert_id}", response_class=HTMLResponse)
+    def public_verify_page(cert_id: str) -> HTMLResponse:
+        from privtrace.verify.certificate import render_certificate_html
+
+        cert = _load_cert(cert_id)
+        return HTMLResponse(render_certificate_html(cert, trusted=cert.key_id in _trusted_key_ids(),
+                                                    json_url=f"/api/certificates/{cert_id}"))
 
     # Single-container deploys (Render, HF Spaces): serve the built React UI from the same origin.
     # Mounted last so every /api and /health route above takes precedence.

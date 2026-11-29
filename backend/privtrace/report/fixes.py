@@ -80,12 +80,16 @@ class SourceFile:
         return [n for n in ast.walk(self.tree) if isinstance(n, ast.Call) and n.lineno <= line <= (n.end_lineno or n.lineno)
                 and n.lineno == line]
 
-    def diff(self) -> str | None:
-        if not self._edits:
-            return None
+    def new_text(self) -> str:
         text = self.text
         for s, e, new in sorted(self._edits, reverse=True):
             text = text[:s] + new + text[e:]
+        return text
+
+    def diff(self) -> str | None:
+        if not self._edits:
+            return None
+        text = self.new_text()
         d = difflib.unified_diff(
             self.original.splitlines(keepends=True), text.splitlines(keepends=True),
             fromfile=f"a/{self.rel}", tofile=f"b/{self.rel}", n=2,
@@ -178,8 +182,18 @@ def _transport(sf: SourceFile, ev: Evidence, facts: CodeFacts) -> set[str]:
 def _passwords(sf: SourceFile, ev: Evidence, facts: CodeFacts) -> set[str]:
     if not sf.tree:
         return set()
+    lines = {ev.line}
+    # `db.add(user)` at the evidence line: follow `user` back to `user = User(..., password=...)`.
+    for call in sf.calls_at(ev.line):
+        for arg in call.args:
+            if isinstance(arg, ast.Name):
+                assigns = [a for a in ast.walk(sf.tree) if isinstance(a, ast.Assign) and a.lineno < ev.line
+                           and any(isinstance(t, ast.Name) and t.id == arg.id for t in a.targets)]
+                if assigns:
+                    last = max(assigns, key=lambda a: a.lineno)
+                    lines |= set(range(last.lineno, (last.end_lineno or last.lineno) + 1))
     for n in ast.walk(sf.tree):
-        if isinstance(n, ast.keyword) and n.arg and re.fullmatch(r"(password|passwd|pwd)", n.arg, re.I) and n.value.lineno == ev.line:
+        if isinstance(n, ast.keyword) and n.arg and re.fullmatch(r"(password|passwd|pwd)", n.arg, re.I) and n.value.lineno in lines:
             if not re.search(r"hash", ast.unparse(n.value), re.I):
                 sf.wrap(n.value, "hash_password")
                 return {"hash_password"}
@@ -243,6 +257,27 @@ TRANSFORMS: dict[str, Callable[[SourceFile, Evidence, CodeFacts], set[str]]] = {
 }
 
 
+def build_fix(detector: str, evidence: list[Evidence], facts: CodeFacts, root: Path) -> tuple[dict[str, SourceFile], set[str]]:
+    """Apply the detector's template to every evidence location. Returns edited files + helper notes."""
+    files: dict[str, SourceFile] = {}
+    notes: set[str] = set()
+    if detector not in TRANSFORMS:
+        return files, notes
+    for ev in evidence:
+        if ev.file not in files:
+            if len(files) >= MAX_FILES_PER_FIX:
+                continue
+            try:
+                files[ev.file] = SourceFile(root, ev.file)
+            except OSError:
+                continue
+        try:
+            notes |= TRANSFORMS[detector](files[ev.file], ev, facts)
+        except Exception:  # a template must never break the scan
+            continue
+    return {k: v for k, v in files.items() if v._edits}, notes
+
+
 def generate_fixes(results: list[RuleResult], packs: list[Pack], facts: CodeFacts, root: Path) -> None:
     """Attach `fix_diff` to failed / needs-review results where a template applies."""
     detector_of = {(p.id, r.id): r.detector for p in packs for r in p.rules}
@@ -256,20 +291,7 @@ def generate_fixes(results: list[RuleResult], packs: list[Pack], facts: CodeFact
         if det in cache:
             res.fix_diff = cache[det]
             continue
-        files: dict[str, SourceFile] = {}
-        notes: set[str] = set()
-        for ev in res.evidence:
-            if ev.file not in files:
-                if len(files) >= MAX_FILES_PER_FIX:
-                    continue
-                try:
-                    files[ev.file] = SourceFile(root, ev.file)
-                except OSError:
-                    continue
-            try:
-                notes |= TRANSFORMS[det](files[ev.file], ev, facts)
-            except Exception:  # a template must never break the scan
-                continue
+        files, notes = build_fix(det, res.evidence, facts, root)
         diffs = [d for sf in files.values() if (d := sf.diff())]
         text = None
         if diffs:

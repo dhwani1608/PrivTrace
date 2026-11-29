@@ -84,6 +84,8 @@ PLACEHOLDER_VALUE = re.compile(
         change[_\-]?me.*          |
         placeholder.*|example.*|dummy.*|redacted.*|none|null|true|false|
         os\.(?:environ|getenv).*  |  # code indirection
-        settings\..*|config\..*|env\..*|getenv.*|environ.*
+        settings\..*|config\..*|env\..*|getenv.*|environ.*|
+        [a-z_]\w*(?:\.\w+)*\.\w*(?:passw(?:or)?d|pwd|secret|token|key)\w*  |  # req.password, form.api_key
+        [A-Za-z_][\w.]*\(.*           # a function call: hash_password(req.password)
     )$"""
 )

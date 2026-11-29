@@ -48,7 +48,7 @@ Status legend: ✅ done · 🟡 partial (see notes) · ⬜ not started
 |---|---|---|
 | 0 | Production reliability | 🟡 code done and the smoke test passes on a local prod-like container; live URL is blocked on billing (Needs DV) |
 | 1 | Compliance packs v3 + detectors + profiles | ✅ 16 packs / 166 rules, 8 profiles, new detectors, per-rule pass/fail tests (JS/TS tree-sitter deferred) |
-| 2 | Autopilot + Erasure Proof Certificate | ⬜ |
+| 2 | Autopilot + Erasure Proof Certificate | ✅ demo runs end to end offline (6.1 → 57.0, CI green, Verify PASS, signed cert); real PR + KMS key need DV |
 | 3 | Model router + cost meter + eval harness | ⬜ |
 | 4 | Real-user validation features | ⬜ |
 | 5 | Breach Blast Radius | ⬜ |
@@ -107,11 +107,49 @@ Status legend: ✅ done · 🟡 partial (see notes) · ⬜ not started
 16. **PrivTrace's own artifacts are excluded from signal scanning** (`.privtrace*`, reports):
     baselines quote rule titles, which otherwise looked like consent-withdrawal evidence.
 
+17. **Autopilot tries the deterministic template before the agent.** It is free, instant and
+    reproducible, and it keeps the demo working while Gemini is unavailable (billing). The agent
+    (pro model from `config/models.yaml`) takes findings with no template or a rejected template.
+18. **Acceptance = every rule in the detector group `passed` + no new fingerprints + tests + compile.**
+    Rules sharing a detector (e.g. DPDP-SEC-02 and LLM02-PII-02) are fixed together, so one patch
+    isn't counted twice. `needs_review` after the patch is not "passing".
+19. **The agent sees redacted code; patches are search/replace on the redacted view, applied
+    line-for-line to the real file.** Real identifiers stay in place, and patches containing
+    `[REDACTED…]` are refused, so identifiers never need to be sent to Gemini.
+20. **Fix-template helpers (`redact_pii`, `hash_password`) are inserted into the patched file**,
+    using stdlib only (re, hashlib.scrypt). This avoids new dependencies in customer repos.
+    `hashlib.scrypt` / `pbkdf2_hmac` are now recognised as password hashing.
+21. **Redaction no longer hides code indirections** such as `password=req.password` or
+    `password=hash_password(...)` (they are not secret values). Literal values are still redacted.
+22. **The server stores only the redacted Autopilot report and the PR body**, never an applyable
+    patch. A real patch comes from the GitHub App PR or from `privtrace autopilot` run locally, so
+    customer code is never persisted server-side.
+23. **Signatures are ECDSA P-256/SHA-256 over canonical JSON**, with the public key embedded, so
+    anyone can verify a certificate with standard tools. KMS is reached over REST with ADC
+    (google-auth), so there is no google-cloud-kms dependency. Uploads are accepted only if signed
+    by this server's KMS or local key.
+24. **The certificate carries no canary value, only its SHA-256**, plus the evidence-bundle hash.
+25. **Autopilot runs in-process (background task) for now**; `privtrace.autopilot.job` is the Cloud Run
+    Job entry point and `docs/AUTOPILOT.md` has the job spec and egress lock-down. Dispatching
+    from the API is part of Milestone 8.
+26. **Model ids moved to `config/models.yaml`** (Gemini 3.x family, as listed by models.list on
+    2026-11-29; the pricing page says 2.5 models are retired from 1 Dec 2026). `GEMINI_MODEL`
+    still overrides `explain`.
+
 ## 5. Needs DV
 
 - **GCP billing:** settle the outstanding balance on the billing account behind project `privtrace`
   (AI Studio and Cloud Billing). Until then, Cloud Run returns 500/503 and every Gemini call returns 403.
   Then deploy: `PROJECT=privtrace REGION=asia-south1 scripts/deploy_cloudrun.sh` and run
   `scripts/smoke_test.sh https://privtrace-836138728232.asia-south1.run.app`.
+- **GitHub App for Autopilot PRs:** register the app (contents + pull_requests write), store the
+  key in Secret Manager, install it on the demo repo (`docs/AUTOPILOT.md`). Until then Autopilot
+  writes `autopilot.patch` + `PR_BODY.md`.
+- **Cloud KMS signing key:** create `erasure-certs` (EC P-256, HSM) in `asia-south1` and grant
+  the service account signerVerifier (`docs/DEPLOY_GCP.md` §8). Until then certificates use a local
+  dev key and say so.
+- **Live agent run:** the Gemini agent loop is tested with a scripted model only, because the
+  API key returns 403 (billing). Run `privtrace autopilot demo-app --rule LLM01-INJ-01` once
+  billing is restored.
 - **Legal text download:** fetch the DPDP Rules 2025 gazette PDF and the DPDP Act PDF from
   meity.gov.in yourself (they block automated clients) so the rule numbers can be verified.

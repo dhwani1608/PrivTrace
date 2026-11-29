@@ -121,3 +121,23 @@ The API then creates the `ScanRecord` and starts an execution with `SCAN_ID` ove
 - No customer code is persisted: workspaces are temp dirs inside the container and deleted after each scan; Cloud Run's in-memory filesystem disappears with the instance.
 - Logs: the API installs a redacting log filter; set a Cloud Logging bucket in an India region with ≥ 180-day retention if you are subject to CERT-In.
 - Gemini: only redacted ≤ 40-line snippets are sent (see `ai/gateway.py`); review the vendor's data-use terms and region.
+
+## 8. Cloud KMS for Erasure Proof Certificates
+
+```bash
+gcloud services enable cloudkms.googleapis.com
+gcloud kms keyrings create privtrace --location asia-south1
+gcloud kms keys create erasure-certs --keyring privtrace --location asia-south1 \
+  --purpose asymmetric-signing --default-algorithm ec-sign-p256-sha256 --protection-level hsm
+SA=$(gcloud run services describe privtrace --region asia-south1 --format 'value(spec.template.spec.serviceAccountName)')
+gcloud kms keys add-iam-policy-binding erasure-certs --keyring privtrace --location asia-south1 \
+  --member serviceAccount:$SA --role roles/cloudkms.signerVerifier
+gcloud run services update privtrace --region asia-south1 --update-env-vars \
+  PRIVTRACE_KMS_KEY_VERSION=projects/$PROJECT/locations/asia-south1/keyRings/privtrace/cryptoKeys/erasure-certs/cryptoKeyVersions/1,PRIVTRACE_PUBLIC_URL=https://privtrace-836138728232.asia-south1.run.app
+```
+
+Certificates signed by that key are trusted by `/api/certificates` and shown as **valid · trusted**
+at `/verify/<cert-id>`. Without `PRIVTRACE_KMS_KEY_VERSION`, a local P-256 key
+(`PRIVTRACE_SIGNING_KEY_FILE`) is used and certificates are labelled "development key".
+`privtrace verify --certificate cert.json` signs with whichever key is configured where it runs. To
+sign with KMS from a laptop, use `gcloud auth application-default login` and the same env var.

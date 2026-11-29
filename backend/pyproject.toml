@@ -23,6 +23,8 @@ dependencies = [
   "python-multipart>=0.0.9",
   "google-genai>=1.0",
   "reportlab>=4.0",
+  "cryptography>=42",
+  "google-auth>=2.30",
 ]
 
 [project.optional-dependencies]

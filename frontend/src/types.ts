@@ -207,3 +207,35 @@ export interface CiRepo {
   runs: number;
   last: CiRun;
 }
+
+export interface AutopilotTarget {
+  detector: string;
+  rule_ids: string[];
+  title: string;
+  severity: Severity;
+  status: "pending" | "fixed" | "gave_up";
+  strategy: "template" | "agent" | null;
+  attempts: number;
+  reason: string;
+  explanation: string;
+  files: string[];
+}
+
+export interface AutopilotRun {
+  id: string;
+  scan_id: string;
+  status: "queued" | "running" | "done" | "error";
+  stage: string;
+  message: string;
+  pr_url: string | null;
+  created_at: string;
+  pr_body: string | null;
+  report: {
+    before_score: number | null;
+    after_score: number | null;
+    targets: AutopilotTarget[];
+    model: string | null;
+    tests_before_ok: boolean | null;
+    changed_files: string[];
+  } | null;
+}

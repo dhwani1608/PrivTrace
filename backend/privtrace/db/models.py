@@ -53,3 +53,32 @@ class CiRunRecord(Base):
     new_count: Mapped[int] = mapped_column(Integer, default=0)
     fixed_count: Mapped[int] = mapped_column(Integer, default=0)
     report_json: Mapped[str] = mapped_column(Text)  # the validated CiReport
+
+
+class CertificateRecord(Base):
+    """A signed Erasure Proof Certificate (no personal data: canary is hashed)."""
+
+    __tablename__ = "certificates"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
+    repo: Mapped[str] = mapped_column(String(300))
+    commit_sha: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    key_id: Mapped[str] = mapped_column(String(300))
+    cert_json: Mapped[str] = mapped_column(Text)
+
+
+class AutopilotRecord(Base):
+    """One Autopilot run started from the UI/API. Stores the redacted report only."""
+
+    __tablename__ = "autopilot_runs"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
+    scan_id: Mapped[str] = mapped_column(String(32), index=True)
+    status: Mapped[str] = mapped_column(String(20), default="queued")  # queued|running|done|error
+    stage: Mapped[str] = mapped_column(String(80), default="queued")
+    message: Mapped[str] = mapped_column(Text, default="")
+    pr_url: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    report_json: Mapped[str | None] = mapped_column(Text, nullable=True)  # redacted AutopilotReport
+    pr_body: Mapped[str | None] = mapped_column(Text, nullable=True)

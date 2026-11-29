@@ -177,6 +177,9 @@ def _module_checks(mod: ParsedModule, facts: CodeFacts) -> None:
             names = [a.name for a in node.names] + ([node.module] if isinstance(node, ast.ImportFrom) and node.module else [])
             if any(n and n.split(".")[0] in ("bcrypt", "argon2", "passlib") or (n or "").startswith(("werkzeug.security", "django.contrib.auth.hashers")) for n in names):
                 facts.config.append(ConfigFact(kind="password_hash_lib", location=loc(mod, node), detail=", ".join(n for n in names if n)))
+        # stdlib key-derivation functions are proper password hashes too
+        if isinstance(node, ast.Call) and re.search(r"(^|\.)(scrypt|pbkdf2_hmac)$", ast.unparse(node.func)):
+            facts.config.append(ConfigFact(kind="password_hash_lib", location=loc(mod, node), detail=ast.unparse(node.func)))
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             if _RETENTION_NAME.search(node.name):
                 facts.config.append(ConfigFact(kind="retention_mechanism", location=loc(mod, node), detail=node.name))
