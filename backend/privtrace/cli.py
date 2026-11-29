@@ -930,6 +930,33 @@ def export_metrics(
     console.print(f"exported {export_bigquery(rows, table)} row(s) to {table}")
 
 
+@app.command("changelog")
+def changelog_cmd(
+    out: Path = typer.Option(Path(__file__).resolve().parents[2] / "config" / "changelog.json", help="Output JSON."),
+    limit: int = typer.Option(200, help="Most recent commits to include."),
+) -> None:
+    """Generate the public /changelog from git history (subjects only; no diffs, no author emails)."""
+    import json as _json
+    import re as _re
+    import subprocess
+
+    fmt = "%h%x1f%ad%x1f%s"
+    r = subprocess.run(["git", "log", f"-{limit}", "--no-merges", f"--pretty=format:{fmt}", "--date=short"],
+                       capture_output=True, text=True, cwd=out.parent, timeout=60, check=True)
+    entries = []
+    for line in r.stdout.splitlines():
+        sha, day, subject = line.split("\x1f", 2)
+        m = _re.match(r"^(feat|fix|docs|chore|refactor|perf|test|brand)(\(([^)]+)\))?!?:\s*(.+)$", subject)
+        kind, scope, title = (m.group(1), m.group(3), m.group(4)) if m else ("change", None, subject)
+        if kind in ("chore", "test"):
+            continue
+        milestone = (_re.search(r"\bm(\d+)\b", scope or "") or _re.search(r"\(M(\d+)\)", subject))
+        entries.append({"date": day, "commit": sha, "kind": kind, "scope": scope, "title": title,
+                        "milestone": f"v3 milestone {milestone.group(1)}" if milestone else None})
+    out.write_text(_json.dumps(entries, indent=2, ensure_ascii=False) + chr(10), encoding="utf-8")
+    console.print(f"wrote {len(entries)} entries to {out}")
+
+
 @app.command("economics-doc")
 def economics_doc(
     out: Path = typer.Option(Path(__file__).resolve().parents[2] / "docs" / "UNIT_ECONOMICS.md", help="Output file."),

@@ -25,6 +25,7 @@ from privtrace.api.feedback import (
     save_suggestion,
     shareable,
 )
+from privtrace.api.gtm import WaitlistIn
 from privtrace.api.jobs import load_result, run_autopilot_job, run_job
 from privtrace.core.config import get_settings
 from privtrace.db.models import AutopilotRecord, CertificateRecord, CiRunRecord, ScanRecord
@@ -93,6 +94,12 @@ def create_app(sessionmaker_: sessionmaker[Session] | None = None, run_inline: b
             return load_packs()
         except PackLoadError as e:
             raise HTTPException(500, str(e)) from e
+
+    import os as _os
+
+    from privtrace.api.gtm import RateLimiter, client_key
+
+    free_scans = RateLimiter(int(_os.environ.get("PRIVTRACE_FREE_SCANS_PER_HOUR", "6")), 3600)
 
     @app.middleware("http")
     async def _trace(request: Request, call_next):
@@ -193,6 +200,7 @@ def create_app(sessionmaker_: sessionmaker[Session] | None = None, run_inline: b
 
     @app.post("/api/scans", status_code=202)
     async def create_scan(
+        request: Request,
         background: BackgroundTasks,
         packs: str = Form(...),
         github_url: str | None = Form(None),
@@ -214,6 +222,9 @@ def create_app(sessionmaker_: sessionmaker[Session] | None = None, run_inline: b
             raise HTTPException(400, "answers must be a JSON object of rule_id -> yes|no|not_sure") from e
 
         zip_bytes: bytes | None = None
+        if github_url and not free_scans.allow(client_key(request.headers.get("x-forwarded-for"),
+                                                          request.client.host if request.client else None)):
+            raise HTTPException(429, "Free scans are limited to a few per hour. Join the waitlist or install the GitHub App for more.")
         if github_url:
             if not _GITHUB.match(github_url.strip()):
                 raise HTTPException(400, "only public https://github.com/<owner>/<repo> URLs are supported")
@@ -624,6 +635,58 @@ def create_app(sessionmaker_: sessionmaker[Session] | None = None, run_inline: b
         cert = _load_cert(cert_id)
         return HTMLResponse(render_certificate_html(cert, trusted=cert.key_id in _trusted_key_ids(),
                                                     json_url=f"/api/certificates/{cert_id}"))
+
+    # ---------------- Go-to-market: waitlist, stats, changelog, traction ----------------
+    from privtrace.api.gtm import changelog, join_waitlist, leave_waitlist, public_stats, record_hit, traction
+
+    @app.post("/api/waitlist", status_code=201)
+    def waitlist_join(body: WaitlistIn) -> dict[str, str]:
+        try:
+            return join_waitlist(sm(), body)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+
+    @app.delete("/api/waitlist/{token}", status_code=204)
+    def waitlist_leave(token: str) -> Response:
+        if not leave_waitlist(sm(), token):
+            raise HTTPException(404, "not found (already deleted?)")
+        return Response(status_code=204)
+
+    @app.post("/api/hit", status_code=204)
+    def page_hit(body: dict[str, str]) -> Response:
+        record_hit(sm(), str(body.get("path", "other"))[:40])  # no cookies, no IP, no user agent
+        return Response(status_code=204)
+
+    @app.get("/api/stats")
+    def stats() -> dict[str, object]:
+        return public_stats(sm())
+
+    @app.get("/api/changelog")
+    def get_changelog() -> list[dict[str, object]]:
+        return changelog()
+
+    @app.get("/api/state-of-dpdp")
+    def state_of_dpdp() -> dict[str, object]:
+        from privtrace.analytics import load_rows, state_of_readiness
+
+        return state_of_readiness(load_rows(sm(), public_only=True))
+
+    @app.get("/api/admin/traction")
+    def admin_traction(days: int = 30, authorization: str | None = Header(None)) -> dict[str, object]:
+        require_admin(authorization)
+        return traction(sm(), max(1, min(days, 365)))
+
+    # Path-based SPA routes (StaticFiles has no history fallback).
+    for spa_path in ("/changelog", "/stats", "/state-of-dpdp", "/pricing"):
+        def _spa(path: str = spa_path) -> Response:
+            from fastapi.responses import FileResponse
+
+            idx = settings.static_dir / "index.html" if settings.static_dir else None
+            if idx is None or not idx.exists():
+                raise HTTPException(404, "UI not built")
+            return FileResponse(idx)
+
+        app.add_api_route(spa_path, _spa, methods=["GET"], include_in_schema=False)
 
     # Single-container deploys (Render, HF Spaces): serve the built React UI from the same origin.
     # Mounted last so every /api and /health route above takes precedence.

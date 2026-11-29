@@ -1,4 +1,4 @@
-import type { Answer, AutopilotRun, BlastReport, NoticeSet, PrivacyNoticeResult, ReadinessData, StoreSummary, ChecklistItem, CiRepo, CiRun, Economics, EvalResults, FeedbackSummary, PackSummary, SectorProfile, ScanResult, ScanStatus } from "./types";
+import type { Answer, AutopilotRun, BlastReport, ChangelogEntry, PublicStats, StateOfDpdp, Traction, NoticeSet, PrivacyNoticeResult, ReadinessData, StoreSummary, ChecklistItem, CiRepo, CiRun, Economics, EvalResults, FeedbackSummary, PackSummary, SectorProfile, ScanResult, ScanStatus } from "./types";
 
 const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? "";
 
@@ -59,6 +59,12 @@ export const api = {
   privacyNotice: (scanId: string, languages: string[], existing: string | null) =>
     req<PrivacyNoticeResult>(`/api/scans/${scanId}/privacy-notice`,
       { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ languages, existing_notice: existing }) }),
+  waitlist: (email: string, sector: string | null, consent: boolean) =>
+    req<{ status: string; delete_url?: string }>("/api/waitlist", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, sector, consent }) }),
+  hit: (path: string) => fetch(BASE + "/api/hit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path }), keepalive: true }).catch(() => undefined),
+  stats: () => req<PublicStats>("/api/stats"),
+  changelog: () => req<ChangelogEntry[]>("/api/changelog"),
+  stateOfDpdp: () => req<StateOfDpdp>("/api/state-of-dpdp"),
   rescan: (scanId: string) => req<ScanStatus>(`/api/scans/${scanId}/rescan`, { method: "POST" }),
   scan: (scanId: string) => req<ScanStatus>(`/api/scans/${scanId}`),
   report: (scanId: string) => req<ScanResult>(`/api/scans/${scanId}/report.json`),
@@ -76,4 +82,5 @@ export const adminApi = {
     req<Economics>(`/api/admin/economics?customers=${customers}&scans_per_month=${scans}&fixes_per_month=${fixes}`, auth(token)),
   evals: (token: string) => req<EvalResults>("/api/admin/evals", auth(token)),
   feedback: (token: string) => req<FeedbackSummary>("/api/admin/feedback", auth(token)),
+  traction: (token: string) => req<Traction>("/api/admin/traction", auth(token)),
 };

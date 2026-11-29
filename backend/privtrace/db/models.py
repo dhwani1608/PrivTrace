@@ -160,3 +160,26 @@ class ShareRecord(Base):
     scan_id: Mapped[str] = mapped_column(String(32), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class WaitlistRecord(Base):
+    """Waitlist sign-up: email + explicit consent for one purpose. Deletable via `delete_token`."""
+
+    __tablename__ = "waitlist"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
+    email: Mapped[str] = mapped_column(String(254), unique=True)
+    sector: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    consent_text: Mapped[str] = mapped_column(String(300))
+    delete_token: Mapped[str] = mapped_column(String(64), unique=True)
+
+
+class PageHitRecord(Base):
+    """Cookieless page counts: (day, path) -> hits. No IP, no user agent, no identifiers."""
+
+    __tablename__ = "page_hits"
+
+    day: Mapped[str] = mapped_column(String(10), primary_key=True)
+    path: Mapped[str] = mapped_column(String(40), primary_key=True)
+    hits: Mapped[int] = mapped_column(Integer, default=0)

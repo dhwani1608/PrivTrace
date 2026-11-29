@@ -21,14 +21,14 @@ Cloud Build trigger.
 
 - **Startup resilience:** `/healthz` (liveness, no I/O) and `/readyz` (DB, packs, AI status). The DB
   engine is created lazily and retried; a failing DB never stops the process from listening.
-- **AI layer → `ai/router.py` + `ai/usage.py`:** tasks map to models in `config/models.yaml`;
-  every response's `usage_metadata` becomes a `UsageRecord` (scan id, task, model, tokens, cost from
+- **AI layer → `ai/router.py`, `ai/client.py` (RoutedTransport) + `ai/pricing.py`:** tasks map to models in
+  `config/models.yaml`; every response's `usage_metadata` becomes a usage record (`ai_usage` table) (scan id, task, model, tokens, cost from
   `config/pricing.yaml`). A circuit breaker stops AI for the rest of a scan after 401/403/404 and backs
   off on 429. `AI_BACKEND=vertex|gemini_api`.
 - **Packs v3 schema:** pack `status` (`in_force|upcoming|voluntary|standard`), rule `effective_date`
   and `applies_to`; `config/profiles.yaml` defines sector presets. The schema is exported as JSON Schema
   and every pack is validated in CI.
-- **New fact extractors (`scanner/extra/`):** Android manifest permissions, infra region/host config
+- **New fact extractors (`scanner/extra.py`):** Android manifest permissions, infra region/host config
   (Terraform, k8s, compose, `.env`, YAML/JSON), MCP configs, frontend AI-disclosure strings, LLM call
   analysis (token limits, timeouts, system prompts, tools, vector filters, output sinks), card data.
   They add `ConfigFact`s, so the engine and rule results stay unchanged.
@@ -38,7 +38,8 @@ Cloud Build trigger.
   is a GitHub App PR, or a `.patch` file plus PR body when no App credentials are set.
 - **Certificates (`verify/certificate.py`):** an Erasure Proof Certificate (JSON + HTML), signed
   with Cloud KMS (asymmetric EC P-256) or a local dev key, with a public `/verify/<cert-id>` route.
-- Later milestones add `blast/`, `mcp_server/`, `assistant/`, `notices/` and `evals/`.
+- Later milestones add `blast/`, `mcp_server/`, `assistant.py`, `privacy_notice.py`, `readiness.py`,
+  `evals/`, `dispatch.py`, `analytics.py` and the public / admin surfaces.
 
 ## 3. Milestones
 
@@ -55,7 +56,7 @@ Status legend: ✅ done · 🟡 partial (see notes) · ⬜ not started
 | 6 | MCP server | ✅ stdio + HTTP, 5 read-only tools, allowlist, no network; stdio round trip tested |
 | 7 | Readiness timeline + Ask PrivTrace + notice generator | ✅ live-tested on Vertex (grounded, cited answers); notice en template + hi/gu via Gemini |
 | 8 | Scale-ready architecture | ✅ code + infra scripts (Jobs/PubSub/GCS/BigQuery/dashboard); not applied to the live project (Needs DV) |
-| 9 | GTM + velocity surfaces | ⬜ |
+| 9 | GTM + velocity surfaces | ✅ landing (live countdown, free scan, waitlist, pricing, founders), /changelog, /stats, State of DPDP, admin Traction, PITCH_FACTS, 90_DAY_PLAN |
 
 ## 4. Decisions
 
@@ -199,6 +200,15 @@ Status legend: ✅ done · 🟡 partial (see notes) · ⬜ not started
 46. **I did not apply the scale-out infra to the live project.** It needs billing restored, and it changes
     production; `deploy/setup_scale.sh` is ready to run.
 
+47. **Privacy-friendly analytics by construction:** a page-view counter per (day, path) with no
+    cookies, IP or user agent. The waitlist stores email + sector with explicit single-purpose consent
+    and a delete link. The free-scan rate limit is in memory per instance; per-tenant quotas in the DB
+    come with paid tiers.
+48. **`/changelog` is generated from git subjects** (`privtrace changelog` → `config/changelog.json`,
+    shipped in the image, since `.git` is not). Diffs and author emails are never included.
+49. **State of DPDP readiness** uses only public-repo scans and publishes per-rule numbers only at
+    ≥ 5 scans.
+
 ## 5. Needs DV
 
 - **GCP billing:** settle the outstanding balance on the billing account behind project `privtrace`
@@ -224,3 +234,52 @@ Status legend: ✅ done · 🟡 partial (see notes) · ⬜ not started
   uptime), then migrate SQLite → Cloud SQL (`docs/DEPLOY_GCP.md` §2) so history survives restarts.
 - **Legal text download:** fetch the DPDP Rules 2025 gazette PDF and the DPDP Act PDF from
   meity.gov.in yourself (they block automated clients) so the rule numbers can be verified.
+
+- **GitHub App install URL:** set `VITE_GITHUB_APP_URL` at frontend build time to show "Install the
+  GitHub App" on the landing page.
+- **Founders to finalise:** pricing tiers (placeholders in `docs/UNIT_ECONOMICS.md` and on the landing
+  page) and `docs/90_DAY_PLAN.md`.
+- **Merge `feature/v3` → `main`** when ready (triggers the Cloud Build deploy). Nothing has been pushed.
+
+## 6. Final summary (2026-11-30)
+
+### Done
+| # | What | Evidence |
+|---|---|---|
+| 0 | Root cause of the outage found (GCP billing), resilient startup, `/healthz` `/readyz`, useful Gemini errors + circuit breaker, probes/min-instances spec, smoke test, incident write-up | `docs/INCIDENTS.md`; smoke test PASSED on the prod-like container |
+| 1 | 16 packs / 166 rules with status, effective dates, applies_to; 8 sector profiles; new detectors; a pass + fail fixture for every automated rule | `privtrace packs validate`; `tests/test_packs_v3.py` |
+| 2 | Autopilot (templates → Gemini agent, deterministic acceptance, GitHub App PR or patch), Verify + KMS-signed Erasure Proof Certificate, public `/verify/<id>` | `scripts/demo_autopilot.sh`: 6.1 → 57.0, CI green, Verify PASS, signed cert |
+| 3 | Model router (Vertex asia-south1), cost meter, AI Economics page, Batch API path, eval harness with real model runs | `evals/RESULTS.md`, `docs/UNIT_ECONOMICS.md` |
+| 4 | Feedback + precision per rule, suggestions, share links, fix-first card, onboarding polish, dogfooding (100/100) | admin Feedback tab; `.github/workflows/privtrace-self.yml` |
+| 5 | Breach Blast Radius with cited maxima, reduce-the-radius, Rule 7 drafts in en/hi/gu | `tests/test_blast.py`; live Hindi draft |
+| 6 | MCP server (stdio + HTTP), 5 read-only tools | `docs/MCP.md`; stdio round-trip test |
+| 7 | Readiness countdown, Ask PrivTrace (grounded, cited), privacy notice generator | live answers on Vertex; `tests/test_readiness_assistant.py` |
+| 8 | Cloud Run Jobs via Pub/Sub, GCS staging, JSON logs + traces, BigQuery metrics, dashboard, architecture doc | `docs/ARCHITECTURE.md`, `deploy/setup_scale.sh` |
+| 9 | Landing, /changelog, /stats, State of DPDP, traction, pitch facts, 90-day plan | `docs/PITCH_FACTS.md`, `docs/90_DAY_PLAN.md` |
+
+450 automated tests pass, including leak tests (no fixture PII reaches Gemini, prompts or drafts) and
+no-network tests (CI with AI off; MCP tools).
+
+### Left / not verified live
+- The live URL is still down until billing is settled; nothing has been deployed from this branch.
+- GitHub App PRs and Cloud KMS signing are implemented and tested against mocks; real credentials and
+  the key are Needs DV.
+- The scale-out infra (`deploy/setup_scale.sh`) has not been applied to the project.
+- The Batch API path is tested with a fake client only.
+- JS/TS taint analysis is deferred (text-level detectors cover JS/TS for regions, disclosures, pins).
+- About 100 legal references await human verification (`docs/LEGAL_REVIEW_TODO.md`).
+- Real user feedback still needs to be seeded.
+
+### How to demo each feature
+| Feature | Demo |
+|---|---|
+| Reliability | `scripts/smoke_test.sh <url>`; `/ready` JSON |
+| Packs + profiles | UI step 2: pick "Fintech lender" → RBI packs pre-selected, status badges and next dates |
+| Autopilot → CI → Verify → certificate | `docs/DEMO_AUTOPILOT.md` (2 minutes, offline-capable) |
+| AI Economics + evals | UI → Admin (token) → AI Economics / Evals |
+| Feedback / share / fix-first | Report → any finding 👍/👎; Share; Overview card |
+| Blast Radius + breach notices | Report → Data flow → "Simulate breach: log" → Draft breach notices |
+| MCP | `docs/MCP.md` §Demo in Claude Code / Gemini CLI |
+| Readiness + Ask + notice | Report → Overview countdown; "Ask & notices" → "Which findings block the May 2027 deadline?" |
+| Scale story | `docs/ARCHITECTURE.md` diagram + "10k repos/day" |
+| GTM | `/`, `/stats`, `/changelog`, `/state-of-dpdp`; `docs/PITCH_FACTS.md` |

@@ -312,3 +312,13 @@ export interface PrivacyNoticeResult {
   reference: string;
   label: string;
 }
+
+export interface PublicStats { repos_scanned: number; scans: number; findings_fixed: number; autopilot_fixes: number; autopilot_prs: number; certificates_issued: number; waitlist: number; as_of: string; note: string }
+export interface ChangelogEntry { date: string; commit: string; kind: string; scope: string | null; title: string; milestone: string | null }
+export interface StateOfDpdp { pack: string; scans: number; published: boolean; median_score?: number | null; share_below_50?: number | null; top_failures?: { rule_id: string; fail_rate: number; scans: number }[] }
+export interface Traction {
+  days: number;
+  per_day: { day: string; scans: number; signups: number; views: number }[];
+  totals: { scans: number; signups: number; views: number; scanned_targets: number; activated_targets: number; activation_rate: number | null };
+  feedback: { useful: number; false_positive: number; unclear: number };
+}

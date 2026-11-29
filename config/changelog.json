@@ -1,0 +1,282 @@
+[
+  {
+    "date": "2026-11-30",
+    "commit": "2aed70f",
+    "kind": "feat",
+    "scope": "m8",
+    "title": "scale-out on Google Cloud: Cloud Run Jobs via Pub/Sub, GCS staging, JSON logs with traces, BigQuery metrics",
+    "milestone": "v3 milestone 8"
+  },
+  {
+    "date": "2026-11-30",
+    "commit": "c6cbe19",
+    "kind": "feat",
+    "scope": "m7",
+    "title": "readiness countdown, Ask PrivTrace (grounded function calling), privacy notice generator",
+    "milestone": "v3 milestone 7"
+  },
+  {
+    "date": "2026-11-30",
+    "commit": "0bca09d",
+    "kind": "feat",
+    "scope": null,
+    "title": "cost meter + evals (M3), validation features (M4), Blast Radius (M5), MCP server (M6)",
+    "milestone": "v3 milestone 3"
+  },
+  {
+    "date": "2026-11-29",
+    "commit": "38b2030",
+    "kind": "feat",
+    "scope": "autopilot",
+    "title": "find -> fix -> prove, GitHub App PRs, signed Erasure Proof Certificates",
+    "milestone": null
+  },
+  {
+    "date": "2026-11-29",
+    "commit": "6a379c5",
+    "kind": "feat",
+    "scope": "packs",
+    "title": "v3 pack library (16 packs, 166 rules), sector profiles, new detectors",
+    "milestone": null
+  },
+  {
+    "date": "2026-11-29",
+    "commit": "c3474e4",
+    "kind": "fix",
+    "scope": "prod",
+    "title": "resilient startup, health/readiness probes, useful Gemini errors",
+    "milestone": null
+  },
+  {
+    "date": "2026-11-24",
+    "commit": "77009f6",
+    "kind": "docs",
+    "scope": null,
+    "title": "link the live acme-chatbot-demo repository and its PRs",
+    "milestone": null
+  },
+  {
+    "date": "2026-11-24",
+    "commit": "d5fa205",
+    "kind": "docs",
+    "scope": "ci",
+    "title": "use the live Cloud Run URL everywhere; optional upload-url/upload-token action inputs",
+    "milestone": null
+  },
+  {
+    "date": "2026-11-24",
+    "commit": "03e9f93",
+    "kind": "fix",
+    "scope": "ci",
+    "title": "make upload test and demo script pass inside GitHub Actions",
+    "milestone": null
+  },
+  {
+    "date": "2026-11-24",
+    "commit": "ca2f89a",
+    "kind": "feat",
+    "scope": "ci",
+    "title": "dashboard history: privtrace ci --upload, /api/ci/runs, CI history view",
+    "milestone": null
+  },
+  {
+    "date": "2026-11-24",
+    "commit": "20b266c",
+    "kind": "docs",
+    "scope": null,
+    "title": "CI integration, fix prompts, README 'Use in CI'",
+    "milestone": null
+  },
+  {
+    "date": "2026-11-24",
+    "commit": "b51ee43",
+    "kind": "feat",
+    "scope": "demo",
+    "title": "acme-chatbot demo repo, scripts/demo_ci.sh and 2-minute demo script",
+    "milestone": null
+  },
+  {
+    "date": "2026-11-24",
+    "commit": "178faa2",
+    "kind": "feat",
+    "scope": "ci",
+    "title": "GitHub Action, GHCR image, GitLab/generic templates, pre-commit fast mode",
+    "milestone": null
+  },
+  {
+    "date": "2026-11-24",
+    "commit": "56213e6",
+    "kind": "feat",
+    "scope": "ci",
+    "title": "SARIF 2.1.0, sticky PR comment Markdown, job summary, GitLab Code Quality",
+    "milestone": null
+  },
+  {
+    "date": "2026-11-24",
+    "commit": "16e2742",
+    "kind": "feat",
+    "scope": "ci",
+    "title": "privtrace ci gate with exit codes, base-branch scans and CI report",
+    "milestone": null
+  },
+  {
+    "date": "2026-11-24",
+    "commit": "2eead4a",
+    "kind": "feat",
+    "scope": "ci",
+    "title": "suppressions, config policy, baselines and new/fixed/existing diff",
+    "milestone": null
+  },
+  {
+    "date": "2026-11-24",
+    "commit": "1542f88",
+    "kind": "feat",
+    "scope": "ci",
+    "title": ".privtrace.yml schema, validation and privtrace init",
+    "milestone": null
+  },
+  {
+    "date": "2026-11-24",
+    "commit": "d11f866",
+    "kind": "feat",
+    "scope": "prompts",
+    "title": "copy-paste prompts in JSON, HTML, React UI and privtrace prompt CLI",
+    "milestone": null
+  },
+  {
+    "date": "2026-11-24",
+    "commit": "6207d34",
+    "kind": "feat",
+    "scope": "prompts",
+    "title": "deterministic AI fix prompts with fingerprinted findings",
+    "milestone": null
+  },
+  {
+    "date": "2026-11-24",
+    "commit": "b02c90b",
+    "kind": "docs",
+    "scope": null,
+    "title": "PLAN-v2 for fix prompts and CI gate",
+    "milestone": null
+  },
+  {
+    "date": "2026-11-21",
+    "commit": "4ac3b76",
+    "kind": "change",
+    "scope": null,
+    "title": "Report explorer with per-framework tabs, PDF reports and new logo",
+    "milestone": null
+  },
+  {
+    "date": "2026-11-21",
+    "commit": "c70fb69",
+    "kind": "brand",
+    "scope": null,
+    "title": "new PrivTrace logo (trace-path P) in app header and favicon",
+    "milestone": null
+  },
+  {
+    "date": "2026-11-21",
+    "commit": "65025e1",
+    "kind": "change",
+    "scope": null,
+    "title": "Redesign UI: dark elevated theme with glass, bento cards and 3D orb",
+    "milestone": null
+  },
+  {
+    "date": "2026-11-20",
+    "commit": "1608881",
+    "kind": "change",
+    "scope": null,
+    "title": "redesign: dark security-tool UI for PrivTrace frontend",
+    "milestone": null
+  },
+  {
+    "date": "2026-11-20",
+    "commit": "ee0a511",
+    "kind": "change",
+    "scope": null,
+    "title": "Single-container deploy for Render",
+    "milestone": null
+  },
+  {
+    "date": "2026-11-20",
+    "commit": "e3c1a23",
+    "kind": "change",
+    "scope": null,
+    "title": "Phase 10: Verify â€” runtime canary deletion test",
+    "milestone": null
+  },
+  {
+    "date": "2026-11-20",
+    "commit": "42bbd25",
+    "kind": "change",
+    "scope": null,
+    "title": "Phase 9: demo app, fixed demo app, end-to-end test",
+    "milestone": null
+  },
+  {
+    "date": "2026-11-20",
+    "commit": "aecb6d5",
+    "kind": "change",
+    "scope": null,
+    "title": "Phase 8: IT Act/SPDI, CERT-In and GDPR packs",
+    "milestone": null
+  },
+  {
+    "date": "2026-11-20",
+    "commit": "17216b0",
+    "kind": "change",
+    "scope": null,
+    "title": "Phase 7: scan API and React UI",
+    "milestone": null
+  },
+  {
+    "date": "2026-11-20",
+    "commit": "c781abe",
+    "kind": "change",
+    "scope": null,
+    "title": "Phase 6: Gemini integration behind a redacting gateway",
+    "milestone": null
+  },
+  {
+    "date": "2026-11-20",
+    "commit": "6d19b4f",
+    "kind": "change",
+    "scope": null,
+    "title": "Phase 5: HTML + JSON reports, fix diffs, rescan diff",
+    "milestone": null
+  },
+  {
+    "date": "2026-11-20",
+    "commit": "29fdec9",
+    "kind": "change",
+    "scope": null,
+    "title": "Phase 4: rule engine, DPDP + Security packs, scoring",
+    "milestone": null
+  },
+  {
+    "date": "2026-11-20",
+    "commit": "58e3800",
+    "kind": "change",
+    "scope": null,
+    "title": "Phase 3: AST parsing, sink detection and data-flow mapping",
+    "milestone": null
+  },
+  {
+    "date": "2026-11-20",
+    "commit": "4a1062b",
+    "kind": "change",
+    "scope": null,
+    "title": "Phase 2: personal-data and secret detectors",
+    "milestone": null
+  },
+  {
+    "date": "2026-11-20",
+    "commit": "17b34be",
+    "kind": "change",
+    "scope": null,
+    "title": "Phase 1: project skeleton",
+    "milestone": null
+  }
+]
