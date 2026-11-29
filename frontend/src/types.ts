@@ -239,3 +239,59 @@ export interface AutopilotRun {
     changed_files: string[];
   } | null;
 }
+
+export interface StatBlock { n: number; avg: number | null; median: number | null; p90: number | null; max: number | null }
+
+export interface Economics {
+  currency: { usd_inr: number; fx_source: string; fx_retrieved_on: string };
+  pricing: { source_url: string; retrieved_on: string; contains_estimates: boolean };
+  totals: { ai_calls: number; cost_usd: number; cost_inr: number; scans_with_ai: number; scans_total: number; autopilot_runs: number };
+  per_scan_usd: StatBlock;
+  per_scan_inr: StatBlock;
+  per_autopilot_fix_usd: StatBlock;
+  per_1k_loc_usd: StatBlock;
+  by_task_model: { task: string; model: string; calls: number; input_tokens: number; output_tokens: number; cached_tokens: number; cost_usd: number; cost_inr: number; share: number; avg_latency_ms: number }[];
+  projection: { customers: number; scans_per_month: number; fixes_per_month: number; monthly_usd: number; monthly_inr: number; formula: string };
+}
+
+export interface EvalAutopilot {
+  model: string; mode: string; targets: number; fixed: number; fix_rate: number | null; avg_attempts_per_fix: number | null;
+  cost_usd: number; cost_per_fix_usd: number | null; cost_is_estimate: boolean; avg_latency_s: number | null; errors: string[];
+}
+
+export interface EvalResults {
+  latest: null | {
+    run_at: string; cases: string[];
+    detection: { precision: number | null; recall: number | null; review_accuracy: number | null };
+    autopilot: EvalAutopilot[];
+  };
+  history: { run_at: string; precision: number | null; recall: number | null }[];
+}
+
+export interface FeedbackSummary {
+  total: number;
+  per_rule: { rule_id: string; useful: number; false_positive: number; unclear: number; total: number; precision: number | null }[];
+  recent: { at: string; rule_id: string; verdict: string; comment: string }[];
+  suggestions: { at: string; text: string }[];
+  changes: { date: string; source: string; feedback: string; change: string; rules: string[]; commit: string }[];
+}
+
+export interface StoreSummary { id: string; label: string; kind: string | null; writers: number; risky: boolean }
+
+export interface BlastReport {
+  store_id: string; store: string; kind: string; third_party: boolean;
+  fields: { name: string; category: string; sensitive: boolean; weight: number }[];
+  categories: string[];
+  writers: { code: string; locations: string[] }[];
+  rules: { pack_id: string; rule_id: string; title: string; status: string; severity: string; reference: string }[];
+  exposure_score: number;
+  penalties: { framework: string; obligation: string; reference: string; max_amount: number; currency: string; turnover_pct: number | null; verified: boolean; source_url: string; why: string }[];
+  max_penalty_inr: number | null;
+  suggestions: { action: string; fields: string[]; projected_score: number; reduction: number }[];
+  disclaimer: string;
+}
+
+export interface NoticeSet {
+  store: string; reference: string; source_url: string; label: string; notes: string[];
+  notices: { audience: "board" | "data_principals"; language: string; subject: string; body: string; placeholders: string[]; generated_by: string }[];
+}

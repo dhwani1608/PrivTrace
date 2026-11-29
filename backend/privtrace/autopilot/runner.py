@@ -103,6 +103,15 @@ class AutopilotReport(BaseModel):
 ModelFactory = Callable[[], AgentModel | None]
 
 
+def _priced(u: dict) -> dict:
+    from privtrace.ai.pricing import cost_of
+    from privtrace.ai.router import load_router
+
+    c = cost_of(str(u.get("model")), int(u.get("input_tokens", 0)), int(u.get("output_tokens", 0)),
+                int(u.get("cached_tokens", 0)), backend=load_router().active_backend)
+    return {**u, "cost_usd": c.usd, "estimate": c.estimate}
+
+
 def pick_targets(result: ScanResult, packs, top: int, rule_ids: list[str] | None = None) -> list[tuple[str, list[RuleResult]]]:
     detector_of = {(p.id, r.id): r.detector for p in packs for r in p.rules}
     groups: dict[str, list[RuleResult]] = {}
@@ -193,6 +202,7 @@ def run_autopilot(
     label: str | None = None,
     test_command: list[str] | None = None,
     on_stage: Callable[[str], None] | None = None,
+    use_templates: bool = True,
 ) -> AutopilotReport:
     stage = on_stage or (lambda _s: None)
     all_packs = load_packs(packs_dir)
@@ -224,7 +234,7 @@ def run_autopilot(
                 continue
             rules = latest
             feedback = ""
-            strategies = ["template"] + ["agent"] * max_attempts
+            strategies = (["template"] if use_templates else []) + ["agent"] * max_attempts
             for strategy in strategies:
                 if tr.attempts >= max_attempts:
                     break
@@ -242,7 +252,7 @@ def run_autopilot(
                 else:
                     tr.attempts += 1
                     out = run_agent(model, sb, _task_prompt(rules, [h for rid in rids for h in hints.get(rid, [])], feedback), max_steps=max_steps)  # type: ignore[arg-type]
-                    report.usage += [{**u, "task": "autopilot", "model": report.model} for u in out.usage]
+                    report.usage += [_priced({**u, "task": "autopilot", "model": report.model}) for u in out.usage]
                     if out.error or not out.patches:
                         sb.restore(snap)
                         feedback = tr.reason = out.error or "the agent made no change"

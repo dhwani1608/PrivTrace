@@ -111,6 +111,8 @@ class ScanSummary(BaseModel):
     models_with_pii: int = 0
     pii_sinks: int = 0
     risky_flows: int = 0
+    lines_of_code: int = 0
+    duration_ms: int = 0
 
 
 class ScanResult(BaseModel):
@@ -127,6 +129,7 @@ class ScanResult(BaseModel):
     manual_answers: dict[str, ManualAnswerValue] = Field(default_factory=dict)
     ai_used: bool = False
     ai_model: str | None = None
+    ai_usage: list[dict] = Field(default_factory=list, description="One record per Gemini response: task, model, tokens, cost.")
     ai_error: str | None = Field(default=None, description="Why AI stopped during this scan (code + reason), if it did.")
     ai_classifications: list[dict] = Field(default_factory=list)
     diff: dict | None = None

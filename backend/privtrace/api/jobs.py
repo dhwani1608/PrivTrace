@@ -41,6 +41,62 @@ def load_result(sm: sessionmaker[Session], scan_id: str | None) -> ScanResult | 
         return ScanResult.model_validate_json(rec.result_json)
 
 
+def record_usage(sm: sessionmaker[Session], usage: list[dict], *, scan_id: str | None = None,
+                 autopilot_id: str | None = None) -> None:
+    from privtrace.db.models import AIUsageRecord
+
+    if not usage:
+        return
+    with sm() as s:
+        for u in usage:
+            s.add(AIUsageRecord(
+                scan_id=scan_id, autopilot_id=autopilot_id, task=str(u.get("task", "explain"))[:30],
+                model=str(u.get("model") or "unknown")[:80], backend=str(u.get("backend") or "gemini_api")[:20],
+                location=u.get("location"), input_tokens=int(u.get("input_tokens", 0)),
+                output_tokens=int(u.get("output_tokens", 0)), cached_tokens=int(u.get("cached_tokens", 0)),
+                latency_ms=int(u.get("latency_ms", 0)), cost_usd=u.get("cost_usd"), estimate=bool(u.get("estimate", True))))
+        s.commit()
+
+
+def record_scan_metrics(sm: sessionmaker[Session], scan_id: str, source_type: str, result: ScanResult) -> None:
+    """Code-free metrics for economics and /stats; failures here never fail the scan."""
+    from privtrace.db.models import ScanMetricsRecord
+    from privtrace.models.enums import RuleStatus
+
+    try:
+        record_usage(sm, result.ai_usage, scan_id=scan_id)
+        with sm() as s:
+            s.merge(ScanMetricsRecord(
+                scan_id=scan_id, source_type=source_type, packs=",".join(result.packs)[:500],
+                lines_of_code=result.summary.lines_of_code, files_scanned=result.summary.files_scanned,
+                duration_ms=result.summary.duration_ms, overall_score=result.overall_score,
+                failed=sum(1 for r in result.results if r.status == RuleStatus.failed),
+                needs_review=sum(1 for r in result.results if r.status == RuleStatus.needs_review),
+                ai_calls=len(result.ai_usage), ai_cost_usd=sum(u.get("cost_usd") or 0 for u in result.ai_usage),
+                rule_status_json=json.dumps({r.rule_id: r.status.value for r in result.results})))
+            s.commit()
+    except Exception:  # pragma: no cover - metrics are best effort
+        log.exception("could not record metrics for scan %s", scan_id)
+
+
+def stage_messages(pack_ids: list[str]) -> dict[str, str]:
+    """User-facing progress text, e.g. 'Checking 18 DPDP and 13 Security rules'."""
+    from privtrace.packs.loader import load_packs
+
+    try:
+        packs = load_packs()
+        parts = [f"{len(packs[p].rules)} {packs[p].short_name}" for p in pack_ids if p in packs]
+    except Exception:  # pragma: no cover
+        parts = []
+    rules = (", ".join(parts[:-1]) + " and " + parts[-1]) if len(parts) > 1 else (parts[0] if parts else "the")
+    return {
+        "fetching": "Fetching code",
+        "analyzing": "Parsing files and tracing personal-data flows",
+        "evaluating": f"Checking {rules} rules",
+        "explaining": "Writing plain-language explanations with Gemini (redacted snippets only)",
+    }
+
+
 def run_job(sm: sessionmaker[Session], scan_id: str, zip_bytes: bytes | None = None, use_ai: bool = True) -> None:
     with sm() as s:
         rec = s.get(ScanRecord, scan_id)
@@ -67,15 +123,14 @@ def run_job(sm: sessionmaker[Session], scan_id: str, zip_bytes: bytes | None = N
             gateway = gateway_from_settings() if use_ai else None
             result, _ = run_scan(
                 root, packs, answers, target_label=label, baseline=load_result(sm, baseline_id),
-                ai=gateway, on_stage=lambda name: stage(name, {"analyzing": "Parsing code and tracing data flows",
-                                                             "evaluating": "Running compliance rules",
-                                                             "explaining": "Writing AI explanations"}.get(name, name)),
+                ai=gateway, on_stage=lambda name: stage(name, stage_messages(packs).get(name, name)),
             )
         # workspace is gone here: only the redacted result remains
         result.scan_id = scan_id
         _update(sm, scan_id, status="done", stage="done", message="Scan complete",
                 overall_score=result.overall_score, risk_level=result.risk_level.value,
                 result_json=result.model_dump_json())
+        record_scan_metrics(sm, scan_id, source_type, result)
     except FetchError as e:
         _update(sm, scan_id, status="error", stage="error", message=str(e))
     except Exception as e:  # never leak code or PII in the message
@@ -101,8 +156,8 @@ def run_autopilot_job(sm: sessionmaker[Session], run_id: str, top: int = 3, rule
     Customer code exists only inside the workspace and the Autopilot sandbox; both are deleted.
     Only the redacted report (and the PR body) is stored.
     """
-    from privtrace.ai.router import ai_available, load_router
-    from privtrace.autopilot.agent import GeminiAgentModel
+    from privtrace.ai.router import load_router
+    from privtrace.autopilot.agent import agent_factory
     from privtrace.autopilot.pr import github_app_from_settings, render_pr_body, render_pr_title
     from privtrace.autopilot.runner import run_autopilot
     from privtrace.db.models import AutopilotRecord
@@ -120,11 +175,7 @@ def run_autopilot_job(sm: sessionmaker[Session], run_id: str, top: int = 3, rule
 
     try:
         task = load_router().task("autopilot")
-
-        def factory():
-            if not ai_available():
-                return None
-            return GeminiAgentModel(task.model, max_output_tokens=task.max_output_tokens, temperature=task.temperature)
+        factory = agent_factory()
 
         with workspace() as ws:
             stage("Fetching code")
@@ -144,6 +195,7 @@ def run_autopilot_job(sm: sessionmaker[Session], run_id: str, top: int = 3, rule
                 message += f" · PR not opened ({type(e).__name__}): install the PrivTrace GitHub App on the repo"
         elif report.fixed:
             message += " · no GitHub App configured: run `privtrace autopilot` locally for an applyable patch"
+        record_usage(sm, report.usage, autopilot_id=run_id)
         _update_autopilot(sm, run_id, status="done", stage="done", message=message, pr_url=pr_url,
                           report_json=report.redacted().model_dump_json(),
                           pr_body=f"# {render_pr_title(report)}\n\n{render_pr_body(report)}")

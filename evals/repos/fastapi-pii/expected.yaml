@@ -1,0 +1,15 @@
+# Labels written from the fixture's intent, not from scanner output.
+packs: [dpdp, security]
+expect_failed:
+  - DPDP-SEC-02    # logger.info with email + phone
+  - SECB-LOG-01
+  - DPDP-SEC-03    # password stored as typed
+  - SECB-PWD-01
+  - DPDP-ERA-01    # delete handler skips the Redis profile cache
+  - DPDP-RET-01    # cache.set without TTL
+  - SECB-CFG-02    # CORS "*"
+expect_not_failed:
+  - DPDP-SEC-01    # no LLM calls
+  - SECB-LLM-01
+  - SECB-SECRET-01
+  - SECB-CFG-01

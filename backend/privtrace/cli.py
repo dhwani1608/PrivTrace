@@ -223,18 +223,32 @@ def scan(
     history: bool = typer.Option(True, help="Diff against, and save, the last scan of this folder (.privtrace/)."),
     packs_dir: Path | None = typer.Option(None, help="Override the packs directory."),
     fail_under: float | None = typer.Option(None, help="Exit 1 if the overall score is below this (CI)."),
-    ai: bool = typer.Option(True, help="Use Gemini for explanations if GEMINI_API_KEY and GEMINI_MODEL are set."),
+    ai: bool = typer.Option(True, help="Use Gemini for explanations (config/models.yaml; Vertex AI or GEMINI_API_KEY)."),
+    ai_batch: bool = typer.Option(False, "--ai-batch", help="Request explanations through the Gemini Batch API "
+                                  "(half price, completes within 24h; for scheduled scans)."),
+    gcloud_token: bool = typer.Option(False, "--gcloud-token", help="Use `gcloud auth print-access-token` for Vertex AI."),
 ) -> None:
     """Scan a local codebase against the selected compliance packs."""
-    from privtrace.ai.gateway import gateway_from_settings
+    from privtrace.ai.gateway import AIGateway, gateway_from_settings
     from privtrace.core.redaction import install_log_redaction
     from privtrace.models.results import ScanResult
     from privtrace.scan import run_scan
 
+    _utf8_stdout()
     install_log_redaction()
-    gateway = gateway_from_settings() if ai else None
+    creds = None
+    if gcloud_token:
+        from privtrace.ai.router import gcloud_credentials
+
+        creds = gcloud_credentials()
+    if creds is not None and ai:
+        from privtrace.ai.client import RoutedTransport
+
+        gateway: AIGateway | None = AIGateway(RoutedTransport(credentials=creds))
+    else:
+        gateway = gateway_from_settings() if ai else None
     if ai and gateway is None:
-        console.print("[dim]AI explanations off (set GEMINI_API_KEY and GEMINI_MODEL to enable).[/dim]")
+        console.print("[dim]AI explanations off (configure Vertex AI credentials or GEMINI_API_KEY to enable).[/dim]")
 
     answers = _load_answers(answers_file, answer)
     prev = None
@@ -248,7 +262,16 @@ def scan(
             prev = None
     try:
         result, _ = run_scan(target.resolve(), packs.split(","), answers, packs_dir=packs_dir,
-                             baseline=prev, ai=gateway)
+                             baseline=prev, ai=None if ai_batch else gateway)
+        if ai_batch and gateway is not None:
+            from privtrace.ai.batch import batch_enrich
+            from privtrace.ai.router import make_genai_client
+
+            all_packs = load_packs(packs_dir)
+            console.print("[dim]Submitting explanations to the Gemini Batch API (this can take a while)...[/dim]")
+            n = batch_enrich(result, [all_packs[p] for p in result.packs], target.resolve(),
+                             make_genai_client(credentials=creds), gateway=gateway)
+            console.print(f"[dim]{n} explanation(s) attached from the batch job.[/dim]")
     except PackLoadError as e:
         console.print(f"[red]error:[/red] {e}")
         raise typer.Exit(2) from e
@@ -830,6 +853,7 @@ def issue_and_publish_certificate(report, cfg, path: Path, *, repo: str | None, 
         except OSError:
             repo = here.name
     cert = issue_certificate(report, signer_from_settings(), repo=repo, commit_sha=commit or git_commit(here), cfg=cfg)
+    # privtrace-ignore: DPDP-ERA-01 reason="certificate file chosen by the user; 'name' here is a folder name (Path.name), not personal data"
     path.write_text(cert.model_dump_json(indent=2), encoding="utf-8")
     path.with_suffix(".html").write_text(render_certificate_html(cert), encoding="utf-8")
     console.print(f"[green]Erasure Proof Certificate[/green] {cert.cert_id} signed with {cert.key_kind} key "
@@ -844,6 +868,60 @@ def issue_and_publish_certificate(report, cfg, path: Path, *, repo: str | None, 
             console.print(f"[yellow]warning:[/yellow] upload failed ({escape(str(e))[:200]})")
 
 
+@app.command("eval")
+def eval_cmd(
+    models: str = typer.Option("templates", help="Comma-separated: 'templates' and/or Gemini 'id[@location]' specs."),
+    gcloud_token: bool = typer.Option(False, "--gcloud-token", help="Use `gcloud auth print-access-token` for Vertex AI."),
+    no_save: bool = typer.Option(False, "--no-save", help="Print only; don't write evals/RESULTS.md and results.json."),
+) -> None:
+    """Run the eval harness: detection precision/recall + Autopilot fix rate per model."""
+    from privtrace.ai.router import gcloud_credentials
+    from privtrace.evals.harness import evals_dir, render_markdown, run_eval, save_results
+
+    _utf8_stdout()
+    creds = gcloud_credentials() if gcloud_token else None
+    run = run_eval([m.strip() for m in models.split(",") if m.strip()], credentials=creds)
+    console.print(render_markdown(run))
+    if not no_save:
+        save_results(run)
+        console.print(f"[green]wrote {evals_dir() / 'RESULTS.md'}[/green]")
+
+
+@app.command()
+def mcp(
+    root: list[Path] = typer.Option([], "--root", help="Directory scan_repo may read (repeatable; default: current directory)."),
+    http: bool = typer.Option(False, "--http", help="Serve streamable HTTP instead of stdio."),
+    port: int = typer.Option(8765, help="HTTP port (binds 127.0.0.1 only)."),
+) -> None:
+    """Run the PrivTrace MCP server (read-only tools for AI coding assistants). Needs `pip install privtrace[mcp]`."""
+    import logging
+    import sys
+
+    from privtrace.mcp_server.server import Guard, build_server
+
+    logging.basicConfig(stream=sys.stderr, level=logging.WARNING)  # stdout belongs to the MCP protocol
+    server = build_server(Guard([r.resolve() for r in root] or None))
+    if http:
+        import uvicorn
+
+        uvicorn.run(server.streamable_http_app(host="127.0.0.1"), host="127.0.0.1", port=port, log_level="warning")
+    else:
+        server.run("stdio")
+
+
+@app.command("economics-doc")
+def economics_doc(
+    out: Path = typer.Option(Path(__file__).resolve().parents[2] / "docs" / "UNIT_ECONOMICS.md", help="Output file."),
+    customers: int = typer.Option(50), scans: int = typer.Option(60), fixes: int = typer.Option(10),
+) -> None:
+    """Write docs/UNIT_ECONOMICS.md from measured eval token usage and config/pricing.yaml."""
+    from privtrace.admin.unit_economics import render_unit_economics
+    from privtrace.evals.harness import load_results
+
+    out.write_text(render_unit_economics(load_results(), customers=customers, scans=scans, fixes=fixes), encoding="utf-8")
+    console.print(f"wrote {out}")
+
+
 @app.command()
 def autopilot(
     path: Path = typer.Argument(Path("."), exists=True, file_okay=False, help="Repository to fix."),
@@ -853,11 +931,12 @@ def autopilot(
     out: Path = typer.Option(Path("privtrace-autopilot"), help="Where to write autopilot.patch and PR_BODY.md."),
     pr: str | None = typer.Option(None, help="Open a PR on https://github.com/<owner>/<repo> through the GitHub App."),
     no_ai: bool = typer.Option(False, "--no-ai", help="Use only deterministic fix templates."),
+    model: str | None = typer.Option(None, help="Agent model 'id[@location]' (default: config/models.yaml)."),
     apply: bool = typer.Option(False, "--apply", help="Also apply the accepted changes to the working tree."),
 ) -> None:
     """Find → fix → prove: patch the top findings in a sandbox; keep only patches that re-scan clean."""
-    from privtrace.ai.router import ai_available, load_router
-    from privtrace.autopilot.agent import GeminiAgentModel
+    from privtrace.ai.router import load_router
+    from privtrace.autopilot.agent import agent_factory
     from privtrace.autopilot.pr import github_app_from_settings, render_pr_title, write_patch_bundle
     from privtrace.autopilot.runner import run_autopilot
 
@@ -867,11 +946,7 @@ def autopilot(
     cfg = resolve_config(root, None, all_packs)
     pack_ids = packs.split(",") if packs else (cfg.packs if cfg else ["dpdp", "security"])
     task = load_router().task("autopilot")
-
-    def factory():
-        if no_ai or not ai_available():
-            return None
-        return GeminiAgentModel(task.model, max_output_tokens=task.max_output_tokens, temperature=task.temperature)
+    factory = (lambda: None) if no_ai else agent_factory(model)
 
     console.rule(f"PrivTrace Autopilot · {root.name}")
     report = run_autopilot(root, pack_ids, top=top, rule_ids=rule or None, model_factory=factory,

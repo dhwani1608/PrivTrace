@@ -49,10 +49,10 @@ Status legend: ✅ done · 🟡 partial (see notes) · ⬜ not started
 | 0 | Production reliability | 🟡 code done and the smoke test passes on a local prod-like container; live URL is blocked on billing (Needs DV) |
 | 1 | Compliance packs v3 + detectors + profiles | ✅ 16 packs / 166 rules, 8 profiles, new detectors, per-rule pass/fail tests (JS/TS tree-sitter deferred) |
 | 2 | Autopilot + Erasure Proof Certificate | ✅ demo runs end to end offline (6.1 → 57.0, CI green, Verify PASS, signed cert); real PR + KMS key need DV |
-| 3 | Model router + cost meter + eval harness | ⬜ |
-| 4 | Real-user validation features | ⬜ |
-| 5 | Breach Blast Radius | ⬜ |
-| 6 | MCP server | ⬜ |
+| 3 | Model router + cost meter + eval harness | ✅ real Vertex AI (asia-south1) runs; RESULTS.md for 3 configs (templates + 2 Gemini models) |
+| 4 | Real-user validation features | ✅ feedback + precision per rule, suggestions, share links, fix-first card, stage names, skip checklist, dogfood CI (self-scan 100/100); real user feedback to seed (DV) |
+| 5 | Breach Blast Radius | ✅ simulator + cited DPDP/GDPR maxima + reduce-the-radius + Rule 7 drafts (en template; hi/gu via Gemini, live-tested) |
+| 6 | MCP server | ✅ stdio + HTTP, 5 read-only tools, allowlist, no network; stdio round trip tested |
 | 7 | Readiness timeline + Ask PrivTrace + notice generator | ⬜ |
 | 8 | Scale-ready architecture | ⬜ |
 | 9 | GTM + velocity surfaces | ⬜ |
@@ -136,6 +136,46 @@ Status legend: ✅ done · 🟡 partial (see notes) · ⬜ not started
     2026-11-29; the pricing page says 2.5 models are retired from 1 Dec 2026). `GEMINI_MODEL`
     still overrides `explain`.
 
+27. **Vertex AI in asia-south1 is the default backend** (`config/models.yaml backend: vertex`). It keeps
+    snippets in India, bills to the GCP project and needs no API key. I enabled `aiplatform.googleapis.com`
+    on project `privtrace` (reversible, no cost until used) because the brief makes Vertex the
+    recommended production setting. Model availability was probed on 2026-11-29: asia-south1 has
+    gemini-3.5-flash and -flash-lite; the pro tier (gemini-3.1-pro-preview) is only on `global`, so
+    pro is opt-in (`PRIVTRACE_MODEL_AUTOPILOT=gemini-3.1-pro-preview@global`).
+28. **Explanations use gemini-3.5-flash-lite**, the cheapest model with a verbatim official price and
+    available in India. Measured: about $0.0015 (₹0.14) per scan.
+29. **AI turns on only when credentials are discoverable** (ADC on Vertex, or a key on the Gemini API).
+    Offline runs and CI never attempt AI calls. `--gcloud-token` uses short-lived gcloud credentials
+    for local evals.
+30. **Prices only from the official page, flagged when unverified.** gemini-3.5-flash has no published
+    price, so costs for it are shown as "price not published", never as $0. Vertex prices are assumed
+    equal to Gemini API prices and flagged as estimates (the Vertex pricing page could not be read).
+    FX is the FBIL reference rate (19 Nov 2026).
+31. **Context caching:** explicit caching is not confirmed for the chosen models on the pricing page.
+    Every call shares a fixed system-instruction prefix (eligible for implicit caching), and cached
+    tokens are recorded from `usage_metadata`. **Batch API:** `privtrace scan --ai-batch` submits
+    explanations as one batch job at the batch rates. It is tested with a fake client, not yet run live.
+32. **Eval labels come from fixture intent, not scanner output.** The rag-app fixture exposed a real false
+    negative (vector collection held in a variable), which was fixed. Autopilot model rows run agent-only,
+    so they measure the model; the templates row is the deterministic baseline.
+33. **Dogfooding fixes vs. suppressions.** Real bugs were fixed: the plain-HTTP detector matched a regex
+    literal; the certificate write. One genuine false positive (`job.name` treated as a person's name)
+    is suppressed inline with a reason and logged in `config/feedback_log.yaml` as a detector improvement.
+34. **Share links carry no code:** prompts, diffs and AI code suggestions are stripped, and evidence
+    snippets are redacted. Links expire (7 days by default, max 30) and are sent with `noindex`.
+35. **Penalties are cited maxima, never predictions.** DPDP amounts are from the official PIB explainer.
+    The "sum of applicable maxima" is labelled as such, because whether maxima stack is for the Board
+    to decide. GDPR Art. 83 amounts are flagged unverified.
+36. **Breach notices: English is a deterministic template; Hindi and Gujarati are Gemini translations.**
+    A translation is kept only if the DRAFT label and placeholders survive. Prompts carry only data
+    categories and field names, never values (leak-tested). Rule 7 items not in the PIB summary (the
+    72-hour detailed report) are marked "verify against Rule 7".
+37. **MCP server tools are deterministic and offline.** The MCP Python SDK 2.x (`MCPServer`) is an
+    optional extra (`privtrace[mcp]`). Client config formats were checked against the Antigravity and
+    Gemini CLI docs on 2026-11-30.
+38. **Milestones 3–6 landed in one commit** because they share the API module and the frontend client.
+    The commit message lists each milestone's changes.
+
 ## 5. Needs DV
 
 - **GCP billing:** settle the outstanding balance on the billing account behind project `privtrace`
@@ -151,5 +191,11 @@ Status legend: ✅ done · 🟡 partial (see notes) · ⬜ not started
 - **Live agent run:** the Gemini agent loop is tested with a scripted model only, because the
   API key returns 403 (billing). Run `privtrace autopilot demo-app --rule LLM01-INJ-01` once
   billing is restored.
+- **Seed real feedback:** add pilot/demo feedback to `config/feedback_log.yaml` (role + sector, no names).
+- **Admin token on Cloud Run:** set `PRIVTRACE_ADMIN_TOKEN` (Secret Manager) to open the admin pages.
+- **Vertex prices / gemini-3.5-flash price:** confirm on the Vertex pricing page and update
+  `config/pricing.yaml` so autopilot cost per fix on the default model is computed.
+- **Service account role:** grant the Cloud Run service account `roles/aiplatform.user` (Vertex) if it
+  lacks Editor.
 - **Legal text download:** fetch the DPDP Rules 2025 gazette PDF and the DPDP Act PDF from
   meity.gov.in yourself (they block automated clients) so the rule numbers can be verified.

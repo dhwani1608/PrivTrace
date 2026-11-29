@@ -101,6 +101,26 @@ def execute(sandbox: Sandbox, call: ToolCall) -> dict[str, Any]:
         return {"error": str(e)[:500]}
 
 
+def agent_factory(spec: str | None = None, *, credentials: Any = None):
+    """Factory for the Autopilot agent model from config (or a 'model[@location]' spec), or None if AI is off."""
+    from privtrace.ai.router import ai_available, load_router, parse_model_spec
+
+    router = load_router()
+    rt = router.resolve("autopilot")
+    model, location = (rt.model, rt.location)
+    if spec:
+        model, loc = parse_model_spec(spec)
+        location = loc or rt.location
+
+    def factory() -> GeminiAgentModel | None:
+        if credentials is None and not ai_available():
+            return None
+        return GeminiAgentModel(model, max_output_tokens=rt.config.max_output_tokens, temperature=rt.config.temperature,
+                                location=location if router.active_backend == "vertex" else None, credentials=credentials)
+
+    return factory
+
+
 def run_agent(model: AgentModel, sandbox: Sandbox, task: str, *, max_steps: int = 12) -> AgentOutcome:
     out = AgentOutcome(finished=False)
     try:
@@ -138,14 +158,16 @@ def run_agent(model: AgentModel, sandbox: Sandbox, task: str, *, max_steps: int 
 class GeminiAgentModel:
     """google-genai function calling with automatic calling disabled (we execute tools ourselves)."""
 
-    def __init__(self, model: str, *, max_output_tokens: int = 4096, temperature: float = 0.1, client: Any = None):
+    def __init__(self, model: str, *, max_output_tokens: int = 4096, temperature: float = 0.1, client: Any = None,
+                 location: str | None = None, credentials: Any = None):
         from google.genai import types
 
         from privtrace.ai.router import make_genai_client
 
         self.types = types
         self.model = model
-        self.client = client or make_genai_client(timeout_s=120)
+        self.client = client or make_genai_client(timeout_s=120, location=location, credentials=credentials)
+        self.location = location
         self.config = types.GenerateContentConfig(
             system_instruction=None,
             tools=[types.Tool(function_declarations=[types.FunctionDeclaration(**t) for t in TOOLS])],
@@ -162,13 +184,23 @@ class GeminiAgentModel:
         t = self.types
         if tool_results:
             self.contents.append(t.Content(role="user", parts=[t.Part.from_function_response(name=n, response=r) for n, r in tool_results]))
-        resp = self.client.models.generate_content(model=self.model, contents=self.contents, config=self.config)
+        import time
+
+        from privtrace.ai.gateway import RETRY_CODES
+
+        for attempt in range(4):  # back off on 429 / 5xx (quota on preview models is tight)
+            try:
+                resp = self.client.models.generate_content(model=self.model, contents=self.contents, config=self.config)
+                break
+            except Exception as e:
+                if getattr(e, "code", None) not in RETRY_CODES or attempt == 3:
+                    raise
+                time.sleep(2 ** (attempt + 1))
         if resp.candidates and resp.candidates[0].content:
             self.contents.append(resp.candidates[0].content)
         calls = [ToolCall(fc.name, dict(fc.args or {})) for fc in (resp.function_calls or [])]
-        u = resp.usage_metadata
-        usage = {"input_tokens": getattr(u, "prompt_token_count", 0) or 0,
-                 "output_tokens": getattr(u, "candidates_token_count", 0) or 0,
-                 "cached_tokens": getattr(u, "cached_content_token_count", 0) or 0} if u else {}
+        from privtrace.ai.client import usage_from
+
+        usage = usage_from(resp)
         text = "" if calls else (resp.text or "")
         return StepResult(calls=calls, text=text, usage=usage)

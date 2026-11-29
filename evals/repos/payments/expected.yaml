@@ -1,0 +1,8 @@
+packs: [pci-dss-4]
+expect_failed:
+  - PCI-SAD-01     # cvv column persisted
+  - PCI-LOG-01     # card number logged
+  - PCI-LLM-01     # card number sent to the LLM
+expect_not_failed:
+  - PCI-TLS-01
+  - PCI-HARD-01

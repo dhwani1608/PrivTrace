@@ -15,6 +15,16 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from privtrace import DISCLAIMER, __version__
+from privtrace.api.feedback import (
+    FeedbackIn,
+    SuggestionIn,
+    create_share,
+    feedback_summary,
+    resolve_share,
+    save_feedback,
+    save_suggestion,
+    shareable,
+)
 from privtrace.api.jobs import load_result, run_autopilot_job, run_job
 from privtrace.core.config import get_settings
 from privtrace.core.redaction import install_log_redaction
@@ -323,6 +333,99 @@ def create_app(sessionmaker_: sessionmaker[Session] | None = None, run_inline: b
                 q = q.where(CiRunRecord.ref == ref)
             recs = s.scalars(q.order_by(CiRunRecord.received_at.desc()).limit(min(limit, 500))).all()
             return [_run_summary(r) for r in recs]
+
+    # ---------------- Admin (AI Economics, evals) ----------------
+    def require_admin(authorization: str | None) -> None:
+        import hmac
+
+        if not settings.admin_token:
+            if settings.app_env == "local":
+                return
+            raise HTTPException(503, "admin pages are disabled on this server (set PRIVTRACE_ADMIN_TOKEN)")
+        given = (authorization or "").removeprefix("Bearer ").strip()
+        if not hmac.compare_digest(given.encode(), settings.admin_token.encode()):
+            raise HTTPException(401, "admin token required")
+
+    @app.get("/api/admin/economics")
+    def admin_economics(customers: int = 50, scans_per_month: int = 60, fixes_per_month: int = 10,
+                        authorization: str | None = Header(None)) -> dict[str, object]:
+        from privtrace.admin.economics import economics
+
+        require_admin(authorization)
+        return economics(sm(), customers=max(0, customers), scans_per_month=max(0, scans_per_month),
+                         fixes_per_month=max(0, fixes_per_month))
+
+    # ---------------- Feedback, suggestions, share links (real-user validation) ----------------
+    @app.post("/api/scans/{scan_id}/feedback", status_code=201)
+    def post_feedback(scan_id: str, body: FeedbackIn) -> dict[str, object]:
+        with sm()() as s:
+            if s.get(ScanRecord, scan_id) is None:
+                raise HTTPException(404, "scan not found")
+        return {"id": save_feedback(sm(), scan_id, body)}
+
+    @app.post("/api/suggestions", status_code=201)
+    def post_suggestion(body: SuggestionIn) -> dict[str, object]:
+        return {"id": save_suggestion(sm(), body.text)}
+
+    @app.get("/api/admin/feedback")
+    def admin_feedback(authorization: str | None = Header(None)) -> dict[str, object]:
+        require_admin(authorization)
+        return feedback_summary(sm())
+
+    @app.post("/api/scans/{scan_id}/share", status_code=201)
+    def share_scan(scan_id: str, days: int = 7) -> dict[str, object]:
+        if load_result(sm(), scan_id) is None:
+            raise HTTPException(404, "report not ready")
+        rec = create_share(sm(), scan_id, days)
+        return {"token": rec.token, "expires_at": rec.expires_at.isoformat(),
+                "url": f"{settings.public_base_url.rstrip('/')}/#share={rec.token}"}
+
+    @app.get("/api/shared/{token}")
+    def get_shared(token: str) -> Response:
+        scan_id = resolve_share(sm(), token)
+        res = load_result(sm(), scan_id) if scan_id else None
+        if res is None:
+            raise HTTPException(404, "this share link has expired or does not exist")
+        return JSONResponse(shareable(res), headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex"})
+
+    # ---------------- Breach Blast Radius ----------------
+    @app.get("/api/scans/{scan_id}/stores")
+    def scan_stores(scan_id: str) -> list[dict[str, object]]:
+        from privtrace.blast.radius import list_stores
+
+        return list_stores(_result_or_404(scan_id))
+
+    @app.get("/api/scans/{scan_id}/blast")
+    def blast_radius(scan_id: str, store: str) -> dict[str, object]:
+        from privtrace.blast.radius import simulate
+
+        try:
+            return simulate(_result_or_404(scan_id), store).model_dump()
+        except KeyError as e:
+            raise HTTPException(404, "store not found in this scan's data-flow map") from e
+
+    @app.get("/api/scans/{scan_id}/breach-notices")
+    def breach_notice_drafts(scan_id: str, store: str, languages: str = "en,hi,gu") -> dict[str, object]:
+        from privtrace.ai.gateway import gateway_from_settings
+        from privtrace.blast.notices import breach_notices
+        from privtrace.blast.radius import simulate
+
+        langs = [x for x in languages.split(",") if x in ("en", "hi", "gu")] or ["en"]
+        try:
+            b = simulate(_result_or_404(scan_id), store)
+        except KeyError as e:
+            raise HTTPException(404, "store not found in this scan's data-flow map") from e
+        ai = gateway_from_settings() if any(x != "en" for x in langs) else None
+        if ai is not None:
+            ai.max_calls = 6
+        return breach_notices(b, langs, ai).model_dump()  # type: ignore[arg-type]
+
+    @app.get("/api/admin/evals")
+    def admin_evals(authorization: str | None = Header(None)) -> dict[str, object]:
+        from privtrace.evals.harness import load_results
+
+        require_admin(authorization)
+        return load_results()
 
     # ---------------- Autopilot ----------------
     def _autopilot_out(r: AutopilotRecord) -> dict[str, object]:

@@ -112,6 +112,7 @@ class CodeFacts(BaseModel):
     root_name: str = ""
     files_scanned: int = 0
     python_files: int = 0
+    lines_of_code: int = 0
     parse_errors: list[str] = Field(default_factory=list)
     files: list[str] = Field(default_factory=list)
     detections: list[Detection] = Field(default_factory=list)

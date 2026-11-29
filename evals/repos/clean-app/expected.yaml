@@ -1,0 +1,13 @@
+packs: [dpdp, security, owasp-llm-2025]
+expect_failed: []
+expect_not_failed:
+  - DPDP-SEC-01
+  - DPDP-SEC-02
+  - DPDP-SEC-03
+  - DPDP-RET-01
+  - SECB-CFG-02
+  - LLM01-INJ-01
+  - LLM05-OUT-01
+  - LLM06-AGY-01
+  - LLM07-SYS-01
+  - LLM10-CON-01

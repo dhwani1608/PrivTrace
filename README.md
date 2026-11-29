@@ -1,5 +1,7 @@
 # PrivTrace
 
+[![Scanned by PrivTrace: score 100](https://img.shields.io/badge/Scanned%20by%20PrivTrace-score%20100%2F100-b8f74a)](.github/workflows/privtrace-self.yml)
+
 **Multi-framework compliance scanner for codebases.** PrivTrace scans your code against the compliance packs you pick (India's DPDP Act 2023, IT Act/SPDI Rules, CERT-In Directions, a GDPR subset, an OWASP-style security baseline), traces where personal data flows (DB, logs, LLM prompts, vector stores, caches, third-party APIs), and produces a scored report with file:line evidence and concrete fixes.
 
 **Live app:** [privtrace-836138728232.asia-south1.run.app](https://privtrace-836138728232.asia-south1.run.app) · **CI demo:** [acme-chatbot-demo](https://github.com/dhwani1608/acme-chatbot-demo) (a PR blocked by the gate, with fix prompts)

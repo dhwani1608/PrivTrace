@@ -18,7 +18,7 @@ from pathlib import Path
 from pydantic import BaseModel, ValidationError
 
 from privtrace.ai import health, prompts
-from privtrace.ai.client import GeminiTransport, Transport
+from privtrace.ai.client import Transport
 from privtrace.ai.schemas import AIClassificationNote, ClassificationResponse, FindingExplanation
 from privtrace.core.config import Settings, get_settings
 from privtrace.core.redaction import contains_unredacted_pii, redact
@@ -64,6 +64,14 @@ class AIGateway:
         # Circuit breaker: set after an auth/permission/not-found error; no more calls this scan.
         self.disabled_reason: str | None = None
         self.last_error: dict[str, object] | None = None
+        # One record per successful response: task, model, tokens, latency, cost (the AI cost meter).
+        self.usage: list[dict[str, object]] = []
+        import inspect
+
+        try:
+            self._task_kw = "task" in inspect.signature(transport.generate_json).parameters
+        except (TypeError, ValueError):  # pragma: no cover
+            self._task_kw = False
 
     # ---------------- safety choke point ----------------
     def guard(self, prompt: str) -> str:
@@ -72,15 +80,30 @@ class AIGateway:
             raise UnsafePayloadError("prompt still contains identifiers after redaction")
         return safe
 
-    def _send(self, prompt: str, schema: type[BaseModel]) -> BaseModel | None:
+    def _record_usage(self, task: str) -> None:
+        from privtrace.ai.pricing import cost_of
+
+        u = getattr(self.transport, "last_usage", None)
+        if not u:
+            return
+        c = cost_of(str(u["model"]), int(u["input_tokens"]), int(u["output_tokens"]), int(u["cached_tokens"]),
+                    backend=str(u.get("backend", "gemini_api")))
+        self.usage.append({**u, "task": u.get("task", task), "cost_usd": c.usd, "estimate": c.estimate})
+        self.transport.last_usage = None  # type: ignore[attr-defined]
+
+    def _send(self, prompt: str, schema: type[BaseModel], task: str = "explain") -> BaseModel | None:
         if self.disabled_reason or self.calls >= self.max_calls:
             return None
         self.calls += 1
         safe = self.guard(prompt)
         for attempt in range(self.max_retries + 1):
             try:
-                raw = self.transport.generate_json(safe, schema)
+                if self._task_kw:
+                    raw = self.transport.generate_json(safe, schema, task=task)  # type: ignore[call-arg]
+                else:
+                    raw = self.transport.generate_json(safe, schema)
                 health.record_ok()
+                self._record_usage(task)
                 return schema.model_validate_json(raw)
             except (ValidationError, ValueError) as e:
                 self.errors += 1
@@ -131,7 +154,7 @@ class AIGateway:
             return []
         items = list(seen.items())[:limit]
         text = "\n".join(f"- {n}  ({file}:{line}) context: {ctx}" for n, (file, line, ctx) in items)
-        resp = self._send(prompts.CLASSIFY.format(items=text), ClassificationResponse)
+        resp = self._send(prompts.CLASSIFY.format(items=text), ClassificationResponse, task="classify")
         if not isinstance(resp, ClassificationResponse):
             return []
         notes = []
@@ -142,15 +165,39 @@ class AIGateway:
         return notes
 
     # ---------------- (b) explain + (c) suggest fixes ----------------
-    def explain(self, result: RuleResult, framework: str, root: Path) -> AIEnrichment | None:
+    def explain_prompt(self, result: RuleResult, framework: str, root: Path) -> str:
         ev = result.evidence[0] if result.evidence else None
         snippet = self.snippet(root, ev.file, ev.line) if ev else ""
-        prompt = prompts.EXPLAIN.format(
+        return prompts.EXPLAIN.format(
             title=result.title, framework=framework, reference=result.reference, message=result.message,
             location=f"{ev.file}:{ev.line}" if ev else "n/a", snippet=snippet or "(no code location)",
             fix_instruction=prompts.FIX_TEXT_ONLY if result.fix_diff else prompts.FIX_WITH_DIFF,
         )
-        resp = self._send(prompt, FindingExplanation)
+
+    def enrichment(self, result: RuleResult, resp: FindingExplanation, model: str | None) -> AIEnrichment:
+        return AIEnrichment(
+            explanation=redact(resp.explanation),
+            suggested_fix=redact(resp.suggested_fix) or None,
+            suggested_diff=None if result.fix_diff else (redact(resp.suggested_diff) if resp.suggested_diff else None),
+            model=model,
+        )
+
+    def explain_targets(self, results: list[RuleResult], packs: list[Pack], max_explanations: int = 8) -> dict[str, list[RuleResult]]:
+        """Detector group -> results, in priority order (the same selection the online path uses)."""
+        detector_of = {(p.id, r.id): r.detector or r.id for p in packs for r in p.rules}
+        candidates = sorted(
+            (r for r in results if r.status in (RuleStatus.failed, RuleStatus.needs_review) and r.evidence),
+            key=lambda r: (r.status != RuleStatus.failed, SEV_RANK[r.severity.value]),
+        )
+        groups: dict[str, list[RuleResult]] = {}
+        for r in candidates:
+            key = detector_of.get((r.pack_id, r.rule_id), r.rule_id)
+            if key in groups or len(groups) < max_explanations:
+                groups.setdefault(key, []).append(r)
+        return groups
+
+    def explain(self, result: RuleResult, framework: str, root: Path) -> AIEnrichment | None:
+        resp = self._send(self.explain_prompt(result, framework, root), FindingExplanation, task="explain")
         if not isinstance(resp, FindingExplanation):
             return None
         return AIEnrichment(
@@ -182,11 +229,14 @@ class AIGateway:
 
 
 def gateway_from_settings(settings: Settings | None = None) -> AIGateway | None:
+    from privtrace.ai.client import RoutedTransport
+    from privtrace.ai.router import ai_available
+
     s = settings or get_settings()
-    if not s.gemini_configured:
+    if not ai_available(s):
         return None
     try:
-        transport = GeminiTransport(api_key=s.gemini_api_key or "", model=s.gemini_model or "")
+        transport = RoutedTransport()
     except Exception as e:  # SDK missing / bad config
         log.warning("Gemini unavailable (%s); scanning without AI", type(e).__name__)
         return None

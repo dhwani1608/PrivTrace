@@ -28,6 +28,8 @@ _CONSENT_NAME = re.compile(r"(consent|opt_?in|agree|accepted_terms|terms_accepte
 _LOCAL_HOSTS = re.compile(r"^http://(localhost|127\.|0\.0\.0\.0|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[::1\]|[\w\-]+(:\d+)?(/|$)|[\w.\-]+\.(local|internal|svc|cluster\.local)\b)")
 _ENV_DEBUG = re.compile(r"^\s*(DEBUG|FLASK_DEBUG|APP_DEBUG)\s*[=:]\s*['\"]?(true|1|yes|on)['\"]?\s*$", re.I | re.M)
 _ENV_RETENTION = re.compile(r"^\s*([A-Z_]*LOG[A-Z_]*RETENTION[A-Z_]*|retention_days|log_retention_days)\s*[=:]\s*['\"]?(\d+)", re.I | re.M)
+_HTTP_URL = re.compile(r"http://[A-Za-z0-9][\w.-]*(:\d+)?(/\S*)?")
+_CODE_EXT = re.compile(r"\.(py|pyi|js|jsx|ts|tsx|java|kt|go|rb|php|cs|rs|swift|tf|sql|sh|ya?ml|xml)$", re.I)
 _NTP = re.compile(r"\b(ntp|chrony|chronyd|timesyncd|time\.google\.com|pool\.ntp\.org|ntpdate)\b", re.I)
 
 
@@ -43,6 +45,8 @@ def analyze_path(root: Path, root_name: str | None = None) -> CodeFacts:
         if text is None:
             continue
         facts.files_scanned += 1
+        if _CODE_EXT.search(rel):
+            facts.lines_of_code += len(text.splitlines())
         facts.detections.extend(run_text_detectors(rel, text))
         _config_text_checks(rel, text, facts)
         facts.config.extend(text_facts(rel, text))
@@ -170,7 +174,7 @@ def _module_checks(mod: ParsedModule, facts: CodeFacts) -> None:
                 if isinstance(t, ast.Name) and re.search(r"LOG.*RETENTION|RETENTION.*LOG", t.id, re.I):
                     facts.config.append(ConfigFact(kind="log_retention_days", location=loc(mod, node), detail=t.id, value=str(node.value.value)))
         # literal http:// URLs to external hosts
-        if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value.startswith("http://"):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str) and _HTTP_URL.fullmatch(node.value):
             if not _LOCAL_HOSTS.match(node.value):
                 facts.config.append(ConfigFact(kind="insecure_http_url", location=loc(mod, node), detail=node.value.split("?")[0][:100]))
         if isinstance(node, (ast.Import, ast.ImportFrom)):

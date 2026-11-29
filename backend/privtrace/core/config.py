@@ -59,6 +59,9 @@ class Settings(BaseSettings):
     signing_key_file: Path = Field(default=Path(".privtrace/signing-key.pem"), alias="PRIVTRACE_SIGNING_KEY_FILE")
     public_base_url: str = Field(default="http://localhost:8000", alias="PRIVTRACE_PUBLIC_URL")
 
+    # Admin pages (AI Economics, feedback precision, traction). Unset: admin API only when APP_ENV=local.
+    admin_token: str | None = Field(default=None, alias="PRIVTRACE_ADMIN_TOKEN")
+
     cors_origins: list[str] = Field(
         default_factory=lambda: ["http://localhost:5173", "http://127.0.0.1:5173"],
         alias="PRIVTRACE_CORS_ORIGINS",

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 import uuid
 from collections.abc import Callable
 from datetime import date
@@ -57,6 +58,7 @@ def run_scan(
     packs = [all_packs[i] for i in ids]
     answers = {**(config.manual_answers if config else {}), **(answers or {})}
 
+    started = time.monotonic()
     stage = on_stage or (lambda _name: None)
     stage("analyzing")
     facts = facts or analyze_path(root, root_name=target_label or root.name)
@@ -99,6 +101,8 @@ def run_scan(
             models_with_pii=sum(1 for m in facts.models if m.fields),
             pii_sinks=len(pii_sinks),
             risky_flows=sum(1 for s in pii_sinks if is_risky(s)),
+            lines_of_code=facts.lines_of_code,
+            duration_ms=int((time.monotonic() - started) * 1000),
         ),
         data_flow={**graph.model_dump(), "mermaid": graph.to_mermaid()},
         manual_answers={k: v for k, v in answers.items()},
@@ -115,6 +119,7 @@ def run_scan(
         result.ai_model = getattr(ai.transport, "model", None) if result.ai_used else None
         result.ai_classifications = [n.model_dump() for n in ai_notes]
         result.ai_error = ai.disabled_reason
+        result.ai_usage = list(ai.usage)
     if baseline is not None:
         result.diff = diff_scans(baseline, result)
     return result, facts

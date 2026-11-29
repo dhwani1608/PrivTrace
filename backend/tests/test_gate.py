@@ -238,6 +238,7 @@ def test_ci_with_ai_disabled_makes_no_network_calls(tmp_path, monkeypatch):
     """Even with a Gemini key in the environment, ai.enabled: false means nothing leaves the runner."""
     monkeypatch.setenv("GEMINI_API_KEY", "test-key-not-real")
     monkeypatch.setenv("GEMINI_MODEL", "gemini-test")
+    monkeypatch.setenv("AI_BACKEND", "gemini_api")
     from privtrace.core.config import get_settings
 
     get_settings.cache_clear()
@@ -260,8 +261,7 @@ def test_ci_with_ai_disabled_makes_no_network_calls(tmp_path, monkeypatch):
     monkeypatch.setattr(socket.socket, "connect_ex", no_connect)
     monkeypatch.setattr(socket, "getaddrinfo", no_dns)
     monkeypatch.setattr(socket, "create_connection", no_dns)
-    monkeypatch.setattr("privtrace.ai.client.GeminiTransport", NoTransport)
-    monkeypatch.setattr("privtrace.ai.gateway.GeminiTransport", NoTransport)
+    monkeypatch.setattr("privtrace.ai.client.RoutedTransport", NoTransport)
 
     shutil.copytree(FIXED, tmp_path / "repo", ignore=shutil.ignore_patterns("__pycache__"))
     repo = tmp_path / "repo"
@@ -282,6 +282,7 @@ def test_network_harness_would_catch_an_ai_call(tmp_path, monkeypatch):
     """Control for the test above: with ai.enabled true the (blocked) transport *is* reached."""
     monkeypatch.setenv("GEMINI_API_KEY", "test-key-not-real")
     monkeypatch.setenv("GEMINI_MODEL", "gemini-test")
+    monkeypatch.setenv("AI_BACKEND", "gemini_api")
     from privtrace.core.config import get_settings
 
     get_settings.cache_clear()
@@ -292,7 +293,7 @@ def test_network_harness_would_catch_an_ai_call(tmp_path, monkeypatch):
             calls.append("GeminiTransport created")
             raise RuntimeError("blocked")
 
-    monkeypatch.setattr("privtrace.ai.gateway.GeminiTransport", NoTransport)
+    monkeypatch.setattr("privtrace.ai.client.RoutedTransport", NoTransport)
     write(tmp_path, LEAK, "version: 1\npacks: [dpdp]\nai:\n  enabled: true\n")
     try:
         r = runner.invoke(cli_app, ["ci", str(tmp_path)])

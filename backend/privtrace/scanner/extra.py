@@ -286,6 +286,7 @@ _VECTOR_QUERY = {"query": ("where", "filter", "filters", "where_document"), "sim
                  "similarity_search_with_score": ("filter", "where"), "max_marginal_relevance_search": ("filter",),
                  "search": ("query_filter", "filter", "filters"), "query_points": ("query_filter",)}
 _VECTOR_OBJ = re.compile(r"(collection|index|vector|retriever|chroma|pinecone|qdrant|weaviate|milvus|faiss|pgvector|\bvs\b|vectordb|vector_db)", re.I)
+_VECTOR_FACTORY = re.compile(r"(get_or_create_collection|get_collection|create_collection|\.Index|^Index|from_documents|from_texts|as_retriever|QdrantClient|VectorStore|PGVector|Chroma)$")
 _VECTOR_ARGS = {"query_texts", "query_embeddings", "vector", "top_k", "n_results", "query_vector", "k", "limit", "query"}
 _PGVECTOR_SQL = re.compile(r"(<->|<=>|<#>|cosine_distance|l2_distance)", re.I)
 _TENANT = re.compile(r"\b(where|filter)\b.*\b(user_id|tenant|org_id|owner|account_id|customer_id|workspace)", re.I | re.S)
@@ -411,6 +412,9 @@ def python_facts(modules: list[ParsedModule], facts: CodeFacts) -> None:
                 add("system_prompt_secret", val, detail=f"{name} contains credential-like text")
 
         tool_fn_names: set[str] = set()
+        # names bound to vector collections / indexes: col = client.get_or_create_collection(...)
+        vector_names = {t.id for a in ast.walk(mod.tree) if isinstance(a, ast.Assign) and isinstance(a.value, ast.Call)
+                        and _VECTOR_FACTORY.search(_callee(a.value)) for t in a.targets if isinstance(t, ast.Name)}
         for node in ast.walk(mod.tree):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 for d in node.decorator_list:
@@ -437,7 +441,8 @@ def python_facts(modules: list[ParsedModule], facts: CodeFacts) -> None:
                 add("unsafe_model_load", node, detail="torch.load without weights_only=True")
 
             # ---- vector store queries without a tenant/user filter
-            if last in _VECTOR_QUERY and isinstance(node.func, ast.Attribute) and _VECTOR_OBJ.search(_chain(node.func.value)):
+            if last in _VECTOR_QUERY and isinstance(node.func, ast.Attribute) and (
+                    _VECTOR_OBJ.search(_chain(node.func.value)) or _chain(node.func.value) in vector_names):
                 is_vector_call = last not in ("query", "search") or bool(kwargs & _VECTOR_ARGS)
                 if is_vector_call:
                     if kwargs & set(_VECTOR_QUERY[last]):

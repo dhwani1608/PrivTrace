@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
+import Admin from "./components/Admin";
+import FeedbackTab from "./components/FeedbackTab";
+import { SuggestionBox } from "./components/Validation";
 import CiHistory from "./components/CiHistory";
 import Report from "./components/Report";
 import { ChecklistStep, ConnectStep, PacksStep, ProgressStep, type Source } from "./components/Steps";
@@ -41,7 +44,7 @@ export default function App() {
   const [aiAvailable, setAiAvailable] = useState(false);
   const [apiUp, setApiUp] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
-  const [page, setPage] = useState<"scan" | "ci">("scan");
+  const [page, setPage] = useState<"scan" | "ci" | "admin">(() => (window.location.hash === "#admin" ? "admin" : "scan"));
 
   useEffect(() => {
     api.health()
@@ -50,6 +53,13 @@ export default function App() {
   }, []);
 
   useEffect(() => { window.scrollTo({ top: 0, behavior: "smooth" }); }, [step]);
+
+  // Read-only shared report: /#share=<token>
+  const [shared, setShared] = useState<ScanResult | null>(null);
+  useEffect(() => {
+    const m = window.location.hash.match(/^#share=([\w-]+)$/);
+    if (m) api.shared(m[1]).then(setShared).catch((e) => setError((e as Error).message));
+  }, []);
 
   const start = async (ans: Record<string, Answer>, useAi: boolean) => {
     if (!source) return;
@@ -126,6 +136,10 @@ export default function App() {
               className={`rounded-full px-3 py-1.5 text-xs font-medium ring-1 transition ${page === "ci" ? "bg-violet-500/20 text-violet-100 ring-violet-400/40" : "text-zinc-300 ring-white/10 hover:bg-white/[.06]"}`}>
               CI history
             </button>
+            <button onClick={() => setPage(page === "admin" ? "scan" : "admin")} aria-pressed={page === "admin"}
+              className={`hidden rounded-full px-3 py-1.5 text-xs font-medium ring-1 transition sm:inline-flex ${page === "admin" ? "bg-violet-500/20 text-violet-100 ring-violet-400/40" : "text-zinc-300 ring-white/10 hover:bg-white/[.06]"}`}>
+              Admin
+            </button>
             <span className="md:hidden rounded-full bg-white/[.06] px-3 py-1 font-mono text-[11px] text-zinc-300">{idx + 1}/{STEPS.length} · {STEPS[idx][1]}</span>
             <span className={`hidden items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium sm:inline-flex ${aiAvailable ? "bg-violet-500/15 text-violet-200 ring-1 ring-violet-400/30" : "bg-white/[.04] text-zinc-400 ring-1 ring-white/10"}`}>
               <span className="relative flex h-2 w-2">
@@ -147,7 +161,9 @@ export default function App() {
           </div>
         )}
 
-        {page === "ci" ? <CiHistory onBack={() => setPage("scan")} /> : (
+        {shared ? <Report result={shared} readOnly canRescan={false} onRescan={() => undefined} onUploadFixed={() => undefined}
+            onNew={() => { setShared(null); window.location.hash = ""; }} /> :
+         page === "admin" ? <Admin onBack={() => setPage("scan")} extraTabs={{ feedback: (t) => <FeedbackTab token={t} /> }} /> : page === "ci" ? <CiHistory onBack={() => setPage("scan")} /> : (
         <div key={step} className="animate-fade-up">
           {step === "connect" && (
             <ConnectStep initial={source}
@@ -172,6 +188,7 @@ export default function App() {
       <footer className="relative z-10 border-t border-white/[.05] px-4 py-8">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 text-xs text-zinc-500">
           <span className="font-mono">© PrivTrace · DPDP · IT Act · CERT-In · GDPR</span>
+          <SuggestionBox />
           <span>Findings are engineering evidence, not legal advice.</span>
         </div>
       </footer>

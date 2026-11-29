@@ -29,6 +29,7 @@ COPY backend/privtrace backend/privtrace
 RUN pip install ./backend
 COPY packs packs
 COPY config config
+COPY evals evals
 COPY --from=ui /ui/dist static
 
 RUN useradd --create-home privtrace

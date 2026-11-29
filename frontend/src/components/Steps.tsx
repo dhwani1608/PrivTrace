@@ -443,6 +443,8 @@ export function ChecklistStep({ packs, answers, aiAvailable, busy = false, onBac
       <ActionBar>
         <button className="btn-ghost" onClick={onBack}><Icon name="arrow-left" size={16} /> <span className="hidden sm:inline">Back</span></button>
         <span className="hidden text-sm text-zinc-400 sm:inline">{packs.length} framework{packs.length === 1 ? "" : "s"} · {answered} answered</span>
+        {answered === 0 && <button className="btn-ghost" disabled={!items || busy} title="Unanswered questions show as 'needs review'; answer them later and rescan."
+          onClick={() => onStart({}, useAi && aiAvailable)}>Skip for now</button>}
         <button className="btn-primary" disabled={!items || busy} onClick={() => onStart(ans, useAi && aiAvailable)}>
           {busy ? <Spinner className="border-ink-950/30 border-t-ink-950" /> : <Icon name="scan" size={16} />} Run scan
         </button>

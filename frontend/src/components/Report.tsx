@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "../api";
 import type { PackScore, RuleResult, ScanResult, Severity, Status } from "../types";
 import { AutopilotButton, AutopilotPanel, AutopilotProvider, useAutopilot } from "./Autopilot";
+import BlastRadius from "./BlastRadius";
 import FlowMap from "./FlowMap";
+import { FeedbackBar, FixFirstCard, ScanCtx, ShareButton } from "./Validation";
 import { ArrowChip, Diff, Gauge, Icon, SectionHead, SeverityBadge, StatusBadge, scoreColor } from "./ui";
 
 const SEV_ORDER: Record<Severity, number> = { critical: 0, high: 1, medium: 2, low: 3 };
@@ -231,6 +233,7 @@ function FindingDetail({ r, packLabel, pos, onPrev, onNext }: {
       </header>
 
       <div className="space-y-8 p-5 sm:p-6">
+        <FeedbackBar r={r} />
         <Block tone={ok ? "bg-lime/15 text-lime" : "bg-rose-500/15 text-rose-300"} icon={ok ? "check" : "alert"} label="01 · What" title={ok ? "What was checked" : r.status === "failed" ? "What is failing" : "What needs a look"}>
           <p className="leading-relaxed text-zinc-200">{r.message}</p>
           {r.question && (
@@ -428,12 +431,13 @@ function NavItem({ active, onClick, children, badge }: { active: boolean; onClic
 }
 
 // ------------------------------------------------------------------ report
-export default function Report({ result, canRescan, onRescan, onUploadFixed, onNew }: {
+export default function Report({ result, canRescan, onRescan, onUploadFixed, onNew, readOnly = false }: {
   result: ScanResult;
   canRescan: boolean;
   onRescan: () => void;
   onUploadFixed: () => void;
   onNew: () => void;
+  readOnly?: boolean;
 }) {
   const [view, setView] = useState<View>("overview");
   const [selected, setSelected] = useState<string | null>(null);
@@ -482,7 +486,8 @@ export default function Report({ result, canRescan, onRescan, onUploadFixed, onN
   const activePack = view.startsWith("pack:") ? result.pack_scores.find((p) => p.pack_id === view.slice(5)) : undefined;
 
   return (
-    <AutopilotProvider scanId={result.scan_id} canRun={canRescan}>
+    <ScanCtx.Provider value={{ scanId: result.scan_id, readOnly }}>
+    <AutopilotProvider scanId={result.scan_id} canRun={canRescan && !readOnly}>
     <div className="space-y-6">
       {/* header */}
       <div className="flex flex-wrap items-end justify-between gap-6">
@@ -494,6 +499,10 @@ export default function Report({ result, canRescan, onRescan, onUploadFixed, onN
             {result.ai_used && <span className="badge bg-violet-500/15 text-violet-200 ring-1 ring-inset ring-violet-400/30"><Icon name="sparkle" size={11} /> {result.ai_model}</span>}
           </div>
         </div>
+        {readOnly ? (
+          <div className="flex flex-wrap gap-2"><span className="badge bg-white/[.06] text-zinc-300">Read-only shared report · no code</span>
+            <button className="btn-ghost" onClick={onNew}><Icon name="plus" size={15} /> Scan your own repo</button></div>
+        ) : (
         <div className="flex flex-wrap gap-2">
           {canRescan
             ? <button className="btn-primary" onClick={onRescan}><Icon name="refresh" size={16} /> Rescan after fixes</button>
@@ -503,8 +512,10 @@ export default function Report({ result, canRescan, onRescan, onUploadFixed, onN
           <a className="btn-violet" href={api.reportPdfUrl(result.scan_id)} download={`privtrace-${result.scan_id}.pdf`}><Icon name="file" size={15} /> PDF report</a>
           <a className="btn-ghost" href={api.reportHtmlUrl(result.scan_id, true)}><Icon name="download" size={15} /> HTML</a>
           <a className="btn-ghost" href={api.reportJsonUrl(result.scan_id)} download={`privtrace-${result.scan_id}.json`}><Icon name="download" size={15} /> JSON</a>
+          <ShareButton scanId={result.scan_id} />
           <button className="btn-ghost" onClick={onNew}><Icon name="plus" size={15} /> New scan</button>
         </div>
+        )}
       </div>
 
       <div className="flex items-start gap-3 rounded-2xl border border-sun/25 bg-sun/[.07] px-4 py-3 text-sm text-amber-100">
@@ -566,6 +577,7 @@ export default function Report({ result, canRescan, onRescan, onUploadFixed, onN
         <div ref={contentRef} key={view} className="min-w-0 scroll-mt-28 animate-fade-up">
           {view === "overview" && (
             <div className="space-y-4">
+              <FixFirstCard result={result} onOpen={(r) => go(`pack:${r.pack_id}`, keyOf(r))} />
               <div className="grid gap-4 md:grid-cols-4">
                 <div className="glass relative flex flex-col items-center justify-center overflow-hidden p-6 md:col-span-2 md:row-span-2">
                   <div className="dot-grid absolute inset-0 opacity-40 [mask-image:radial-gradient(circle,black,transparent_70%)]" aria-hidden="true" />
@@ -674,6 +686,7 @@ export default function Report({ result, canRescan, onRescan, onUploadFixed, onN
             <section className="glass p-5 sm:p-6">
               <SectionHead n="◇" title="Data-flow map" sub="Where personal data enters, which functions carry it, and which stores or third parties it reaches." />
               <FlowMap nodes={result.data_flow.nodes} edges={result.data_flow.edges} />
+              {!readOnly && <div className="mt-6"><BlastRadius scanId={result.scan_id} /></div>}
               {result.ai_classifications.length > 0 && (
                 <div className="mt-5 rounded-2xl border border-violet-400/20 bg-violet-500/[.06] p-4 text-sm">
                   <div className="flex flex-wrap items-center gap-2 font-medium text-white">Possible personal data in generic fields <span className="badge bg-violet-500/20 text-violet-200">AI-classified — review</span></div>
@@ -737,5 +750,6 @@ export default function Report({ result, canRescan, onRescan, onUploadFixed, onN
       </div>
     </div>
     </AutopilotProvider>
+    </ScanCtx.Provider>
   );
 }
