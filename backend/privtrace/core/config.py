@@ -12,16 +12,28 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
+def _find_dir(name: str) -> Path:
+    """Locate a top-level `name/` directory (`packs`, `config`).
+
+    Order: the repo root of an editable/source checkout; then the current directory and its
+    parents (a non-editable `pip install ./backend` run from inside a checkout, e.g. in CI);
+    finally `/app/<name>` inside the Docker image.
+    """
+    candidates = [_REPO_ROOT / name]
+    cwd = Path.cwd().resolve()
+    candidates += [d / name for d in (cwd, *cwd.parents)]
+    for candidate in candidates:
+        if candidate.is_dir():
+            return candidate
+    return Path("/app") / name
+
+
 def _default_packs_dir() -> Path:
-    """Repo-root `packs/` in a checkout; `/app/packs` inside the Docker image."""
-    candidate = _REPO_ROOT / "packs"
-    return candidate if candidate.is_dir() else Path("/app/packs")
+    return _find_dir("packs")
 
 
 def _default_config_dir() -> Path:
-    """Repo-root `config/` in a checkout; `/app/config` inside the Docker image."""
-    candidate = _REPO_ROOT / "config"
-    return candidate if candidate.is_dir() else Path("/app/config")
+    return _find_dir("config")
 
 
 class Settings(BaseSettings):
