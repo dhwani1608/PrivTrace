@@ -15,6 +15,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     PRIVTRACE_PACKS_DIR=/app/packs \
+    PRIVTRACE_CONFIG_DIR=/app/config \
     PRIVTRACE_STATIC_DIR=/app/static \
     DATABASE_URL=sqlite:////tmp/privtrace.db
 
@@ -27,11 +28,14 @@ COPY backend/pyproject.toml backend/pyproject.toml
 COPY backend/privtrace backend/privtrace
 RUN pip install ./backend
 COPY packs packs
+COPY config config
+COPY evals evals
 COPY --from=ui /ui/dist static
 
 RUN useradd --create-home privtrace
 USER privtrace
 
-# Render sets $PORT; default 8000 elsewhere.
-EXPOSE 8000
-CMD ["sh", "-c", "uvicorn privtrace.api.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+# Cloud Run sets $PORT (8080); Render sets its own. `exec` makes uvicorn PID 1 so SIGTERM reaches it.
+# Nothing connects to the DB, Redis or Gemini at import time: the server listens first (see /healthz).
+EXPOSE 8080
+CMD ["sh", "-c", "exec uvicorn privtrace.api.main:app --host 0.0.0.0 --port ${PORT:-8080} --proxy-headers --forwarded-allow-ips='*' --timeout-graceful-shutdown 20"]

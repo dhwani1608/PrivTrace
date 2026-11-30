@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "../api";
 import type { PackScore, RuleResult, ScanResult, Severity, Status } from "../types";
+import { AutopilotButton, AutopilotPanel, AutopilotProvider, useAutopilot } from "./Autopilot";
+import BlastRadius from "./BlastRadius";
 import FlowMap from "./FlowMap";
+import { AskPanel, NoticePanel, ReadinessPanel } from "./Readiness";
+import { FeedbackBar, FixFirstCard, ScanCtx, ShareButton } from "./Validation";
 import { ArrowChip, Diff, Gauge, Icon, SectionHead, SeverityBadge, StatusBadge, scoreColor } from "./ui";
 
 const SEV_ORDER: Record<Severity, number> = { critical: 0, high: 1, medium: 2, low: 3 };
@@ -19,7 +23,7 @@ const keyOf = (r: RuleResult) => `${r.pack_id}::${r.rule_id}`;
 const byPriority = (a: RuleResult, b: RuleResult) => ST_ORDER[a.status] - ST_ORDER[b.status] || SEV_ORDER[a.severity] - SEV_ORDER[b.severity];
 const splitPath = (p: string) => { const i = p.lastIndexOf("/"); return i < 0 ? ["", p] : [p.slice(0, i + 1), p.slice(i + 1)]; };
 
-type View = "overview" | "hotspots" | "flow" | "checklist" | "coverage" | `pack:${string}`;
+type View = "overview" | "hotspots" | "flow" | "ask" | "checklist" | "coverage" | `pack:${string}`;
 
 function Delta({ v }: { v: number | null }) {
   if (v === null) return null;
@@ -193,6 +197,11 @@ function Block({ tone, icon, label, title, children }: { tone: string; icon: Par
   );
 }
 
+function FindingAutopilot({ ruleId }: { ruleId: string }) {
+  const { available } = useAutopilot();
+  return available ? <AutopilotButton compact ruleIds={[ruleId]} /> : null;
+}
+
 function FindingDetail({ r, packLabel, pos, onPrev, onNext }: {
   r: RuleResult; packLabel: string; pos?: string; onPrev?: () => void; onNext?: () => void;
 }) {
@@ -218,10 +227,14 @@ function FindingDetail({ r, packLabel, pos, onPrev, onNext }: {
           )}
         </div>
         <h3 className="mt-3 font-display text-2xl font-semibold leading-tight tracking-tight text-white">{r.title}</h3>
-        <div className="mt-1 font-mono text-xs text-zinc-500">{packLabel} · {r.rule_id}</div>
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+          <span className="font-mono text-xs text-zinc-500">{packLabel} · {r.rule_id}</span>
+          {r.status === "failed" && r.check_type !== "manual" && r.evidence.length > 0 && <FindingAutopilot ruleId={r.rule_id} />}
+        </div>
       </header>
 
       <div className="space-y-8 p-5 sm:p-6">
+        <FeedbackBar r={r} />
         <Block tone={ok ? "bg-lime/15 text-lime" : "bg-rose-500/15 text-rose-300"} icon={ok ? "check" : "alert"} label="01 · What" title={ok ? "What was checked" : r.status === "failed" ? "What is failing" : "What needs a look"}>
           <p className="leading-relaxed text-zinc-200">{r.message}</p>
           {r.question && (
@@ -419,12 +432,13 @@ function NavItem({ active, onClick, children, badge }: { active: boolean; onClic
 }
 
 // ------------------------------------------------------------------ report
-export default function Report({ result, canRescan, onRescan, onUploadFixed, onNew }: {
+export default function Report({ result, canRescan, onRescan, onUploadFixed, onNew, readOnly = false }: {
   result: ScanResult;
   canRescan: boolean;
   onRescan: () => void;
   onUploadFixed: () => void;
   onNew: () => void;
+  readOnly?: boolean;
 }) {
   const [view, setView] = useState<View>("overview");
   const [selected, setSelected] = useState<string | null>(null);
@@ -473,6 +487,8 @@ export default function Report({ result, canRescan, onRescan, onUploadFixed, onN
   const activePack = view.startsWith("pack:") ? result.pack_scores.find((p) => p.pack_id === view.slice(5)) : undefined;
 
   return (
+    <ScanCtx.Provider value={{ scanId: result.scan_id, readOnly }}>
+    <AutopilotProvider scanId={result.scan_id} canRun={canRescan && !readOnly}>
     <div className="space-y-6">
       {/* header */}
       <div className="flex flex-wrap items-end justify-between gap-6">
@@ -484,22 +500,31 @@ export default function Report({ result, canRescan, onRescan, onUploadFixed, onN
             {result.ai_used && <span className="badge bg-violet-500/15 text-violet-200 ring-1 ring-inset ring-violet-400/30"><Icon name="sparkle" size={11} /> {result.ai_model}</span>}
           </div>
         </div>
+        {readOnly ? (
+          <div className="flex flex-wrap gap-2"><span className="badge bg-white/[.06] text-zinc-300">Read-only shared report · no code</span>
+            <button className="btn-ghost" onClick={onNew}><Icon name="plus" size={15} /> Scan your own repo</button></div>
+        ) : (
         <div className="flex flex-wrap gap-2">
           {canRescan
             ? <button className="btn-primary" onClick={onRescan}><Icon name="refresh" size={16} /> Rescan after fixes</button>
             : <button className="btn-primary" onClick={onUploadFixed}><Icon name="upload" size={16} /> Upload fixed version</button>}
+          <AutopilotButton />
           {result.fix_all_prompt && <PromptActions text={result.fix_all_prompt} label="Copy fix-all prompt" title="Fix the top PrivTrace findings" />}
           <a className="btn-violet" href={api.reportPdfUrl(result.scan_id)} download={`privtrace-${result.scan_id}.pdf`}><Icon name="file" size={15} /> PDF report</a>
           <a className="btn-ghost" href={api.reportHtmlUrl(result.scan_id, true)}><Icon name="download" size={15} /> HTML</a>
           <a className="btn-ghost" href={api.reportJsonUrl(result.scan_id)} download={`privtrace-${result.scan_id}.json`}><Icon name="download" size={15} /> JSON</a>
+          <ShareButton scanId={result.scan_id} />
           <button className="btn-ghost" onClick={onNew}><Icon name="plus" size={15} /> New scan</button>
         </div>
+        )}
       </div>
 
       <div className="flex items-start gap-3 rounded-2xl border border-sun/25 bg-sun/[.07] px-4 py-3 text-sm text-amber-100">
         <Icon name="shield" size={18} className="mt-0.5 shrink-0 text-sun" />
         <p><b className="text-sun">Not legal advice.</b> {result.disclaimer}</p>
       </div>
+
+      <AutopilotPanel />
 
       <div className="grid gap-6 lg:grid-cols-[250px_minmax(0,1fr)]">
         {/* sidebar tabs */}
@@ -515,6 +540,7 @@ export default function Report({ result, canRescan, onRescan, onUploadFixed, onN
               badge={s.risky_flows > 0 && <span className="rounded-full bg-rose-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-rose-300">{s.risky_flows}</span>}>
               <Icon name="flow" size={17} />Data flow
             </NavItem>
+            {!readOnly && <NavItem active={view === "ask"} onClick={() => go("ask")}><Icon name="sparkle" size={17} />Ask &amp; notices</NavItem>}
 
             <span className="kicker hidden px-3 pb-1 pt-4 lg:block">Frameworks</span>
             <span className="mx-1 my-2 w-px shrink-0 bg-white/10 lg:hidden" />
@@ -553,6 +579,8 @@ export default function Report({ result, canRescan, onRescan, onUploadFixed, onN
         <div ref={contentRef} key={view} className="min-w-0 scroll-mt-28 animate-fade-up">
           {view === "overview" && (
             <div className="space-y-4">
+              <FixFirstCard result={result} onOpen={(r) => go(`pack:${r.pack_id}`, keyOf(r))} />
+              {!readOnly && <ReadinessPanel scanId={result.scan_id} />}
               <div className="grid gap-4 md:grid-cols-4">
                 <div className="glass relative flex flex-col items-center justify-center overflow-hidden p-6 md:col-span-2 md:row-span-2">
                   <div className="dot-grid absolute inset-0 opacity-40 [mask-image:radial-gradient(circle,black,transparent_70%)]" aria-hidden="true" />
@@ -657,10 +685,17 @@ export default function Report({ result, canRescan, onRescan, onUploadFixed, onN
 
           {view === "hotspots" && <HotspotsView spots={spots} packName={packName} onOpen={openFinding} filePrompts={result.file_prompts ?? {}} />}
 
+          {view === "ask" && (
+            <div className="space-y-4">
+              <AskPanel scanId={result.scan_id} />
+              <NoticePanel scanId={result.scan_id} />
+            </div>
+          )}
           {view === "flow" && (
             <section className="glass p-5 sm:p-6">
               <SectionHead n="◇" title="Data-flow map" sub="Where personal data enters, which functions carry it, and which stores or third parties it reaches." />
               <FlowMap nodes={result.data_flow.nodes} edges={result.data_flow.edges} />
+              {!readOnly && <div className="mt-6"><BlastRadius scanId={result.scan_id} /></div>}
               {result.ai_classifications.length > 0 && (
                 <div className="mt-5 rounded-2xl border border-violet-400/20 bg-violet-500/[.06] p-4 text-sm">
                   <div className="flex flex-wrap items-center gap-2 font-medium text-white">Possible personal data in generic fields <span className="badge bg-violet-500/20 text-violet-200">AI-classified — review</span></div>
@@ -723,5 +758,7 @@ export default function Report({ result, canRescan, onRescan, onUploadFixed, onN
         </div>
       </div>
     </div>
+    </AutopilotProvider>
+    </ScanCtx.Provider>
   );
 }

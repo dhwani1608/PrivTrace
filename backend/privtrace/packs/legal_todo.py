@@ -18,6 +18,27 @@ Also open:
 - **"TAD"** framework mentioned in the brief is unidentified — no pack exists yet.
 - Source URLs for Indian packs point to the ministry/agency landing pages; replace with
   deep links to the exact notified text once confirmed.
+
+Open research items (v3, checked 2026-11-29):
+- **DPDP Rules 2025 / DPDP Act text:** meity.gov.in and indiacode.nic.in refused automated
+  downloads (HTTP 403). Confirmed from the official PIB explainer (17 Nov 2025): notified
+  14 Nov 2025, 18-month phase-in, penalty ceilings ₹250 / ₹200 / ₹200 / ₹50 crore. Still to
+  verify against the gazette: the gazette date (13 vs 14 Nov 2025; effective dates count from
+  13 Nov so deadlines are never late), Rule 4 commencement (one year), Rule 7 contents and timeline.
+- **IT (Intermediary Guidelines) Amendment Rules, 2026 (synthetic content labelling):** news
+  reports say notified 10 Feb 2026, in force 20 Feb 2026. Rule numbers and the exact labelling
+  standard are unverified (`INAI-SGI-01`, `INAI-SGI-02`).
+- **EU AI Act Digital Omnibus:** dates (Annex III 2 Dec 2027, Annex I 2 Aug 2028, Art. 50(2)
+  2 Dec 2026 for systems already on the market) come from law-firm and FPF summaries. Check the
+  Official Journal text.
+- **IRDAI:** a revised "Information and Cybersecurity Guidelines 2026" (April 2026) is reported;
+  one source cites 365-day log retention. The pack uses the 2025 circular's 180 days until the
+  official text is reviewed.
+- **SEBI CSCRF:** exact log-retention period and MFA scope not confirmed from the circular.
+- **India AI Governance Guidelines:** whether grievance redressal is a recommendation or an
+  expectation differs between summaries.
+- **OWASP LLM Top 10:** the 2025 edition is cited; a 2026 web edition exists with renumbered
+  entries (mapped in each rule's tags).
 """
 
 

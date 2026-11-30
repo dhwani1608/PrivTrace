@@ -1,0 +1,60 @@
+[
+  {
+    "name": "scan_hash",
+    "type": "STRING",
+    "mode": "REQUIRED"
+  },
+  {
+    "name": "scan_date",
+    "type": "DATE",
+    "mode": "REQUIRED"
+  },
+  {
+    "name": "source_type",
+    "type": "STRING"
+  },
+  {
+    "name": "packs",
+    "type": "STRING",
+    "mode": "REPEATED"
+  },
+  {
+    "name": "loc_bucket",
+    "type": "STRING"
+  },
+  {
+    "name": "overall_score",
+    "type": "FLOAT"
+  },
+  {
+    "name": "failed",
+    "type": "INTEGER"
+  },
+  {
+    "name": "needs_review",
+    "type": "INTEGER"
+  },
+  {
+    "name": "ai_calls",
+    "type": "INTEGER"
+  },
+  {
+    "name": "ai_cost_usd",
+    "type": "FLOAT"
+  },
+  {
+    "name": "rule_status",
+    "type": "RECORD",
+    "mode": "REPEATED",
+    "fields": [
+      {
+        "name": "rule_id",
+        "type": "STRING"
+      },
+      {
+        "name": "status",
+        "type": "STRING"
+      }
+    ]
+  }
+]

@@ -1,0 +1,68 @@
+# Cloud Run service spec for PrivTrace (UI + API in one container).
+# Rendered and applied by scripts/deploy_cloudrun.sh; ${VARS} are filled in there.
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: ${SERVICE}
+  labels:
+    cloud.googleapis.com/location: ${REGION}
+  annotations:
+    run.googleapis.com/ingress: all
+spec:
+  template:
+    metadata:
+      annotations:
+        # Keep one warm instance during judging: no cold start on the first request.
+        autoscaling.knative.dev/minScale: "${MIN_INSTANCES}"
+        autoscaling.knative.dev/maxScale: "${MAX_INSTANCES}"
+        run.googleapis.com/startup-cpu-boost: "true"
+        # Scans run as background tasks in the API process today, so keep CPU allocated
+        # outside requests (see docs/ARCHITECTURE.md for the Cloud Run Jobs path).
+        run.googleapis.com/cpu-throttling: "false"
+        run.googleapis.com/execution-environment: gen2
+    spec:
+      serviceAccountName: ${SERVICE_ACCOUNT}
+      # A scan is CPU-bound (AST parsing); 20 concurrent requests per 2 vCPU keeps polling snappy.
+      containerConcurrency: 20
+      timeoutSeconds: 900
+      containers:
+        - image: ${IMAGE}
+          ports:
+            - name: http1
+              containerPort: 8080
+          resources:
+            limits:
+              cpu: "2"
+              memory: 2Gi
+          env:
+            - name: GEMINI_MODEL
+              value: ${GEMINI_MODEL}
+            - name: AI_BACKEND
+              value: ${AI_BACKEND}
+            - name: GEMINI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: gemini-api-key
+                  key: latest
+            - name: PRIVTRACE_CI_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: privtrace-ci-token
+                  key: latest
+          # Probes hit the container directly, so /healthz works here even though Cloud Run's
+          # public front end reserves some paths ending in "z".
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 0
+            periodSeconds: 2
+            timeoutSeconds: 2
+            failureThreshold: 30   # up to 60 s to boot
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3

@@ -9,6 +9,10 @@ description: >
   Application security basics that every privacy framework assumes: no hardcoded
   secrets, hashed passwords, parameterised SQL, safe configuration and transport.
 
+status: standard
+effective_date: 2021-09-24
+applies_to: [all]
+
 rules:
   - id: SECB-SECRET-01
     title: Hardcoded secrets or API keys

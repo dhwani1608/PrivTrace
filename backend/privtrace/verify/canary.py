@@ -37,6 +37,7 @@ class StoresConfig(BaseModel):
     postgres: dict[str, Any] | None = None   # {dsn, tables?: [..]}
     redis: dict[str, Any] | None = None      # {url}
     logs: dict[str, Any] | None = None       # {file} or {compose_file, service}
+    files: dict[str, Any] | None = None      # {dir}: uploads / object-storage mount
 
 
 class VerifyConfig(BaseModel):
@@ -174,6 +175,20 @@ def logs_searcher(cfg: dict[str, Any]) -> Searcher:
     return search
 
 
+def files_searcher(cfg: dict[str, Any]) -> Searcher:
+    root = Path(cfg["dir"])
+
+    def search(canary: str) -> tuple[bool, str]:
+        hits = []
+        for p in root.rglob("*") if root.is_dir() else []:
+            if p.is_file() and p.stat().st_size <= 20_000_000:
+                if canary.encode() in p.read_bytes() or canary in p.name:
+                    hits.append(p.relative_to(root).as_posix())
+        return bool(hits), (f"files: {', '.join(hits[:5])}" if hits else "no files contain the canary")
+
+    return search
+
+
 def build_searchers(stores: StoresConfig) -> dict[str, Searcher]:
     out: dict[str, Searcher] = {}
     if stores.postgres:
@@ -182,6 +197,8 @@ def build_searchers(stores: StoresConfig) -> dict[str, Searcher]:
         out["redis"] = redis_searcher(stores.redis)
     if stores.logs:
         out["logs"] = logs_searcher(stores.logs)
+    if stores.files:
+        out["files"] = files_searcher(stores.files)
     return out
 
 

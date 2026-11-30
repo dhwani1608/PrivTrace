@@ -1,0 +1,752 @@
+{
+  "latest": {
+    "run_at": "2026-11-29T21:46:50+00:00",
+    "cases": [
+      "agent-tools",
+      "android-lender",
+      "clean-app",
+      "fastapi-pii",
+      "payments",
+      "rag-app",
+      "terraform-region"
+    ],
+    "detection": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "review_accuracy": 1.0,
+      "totals": {
+        "tp": 20,
+        "fp": 0,
+        "fn": 0,
+        "tn": 28
+      },
+      "per_rule": {
+        "ASI01-GOAL-01": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "tn": 1,
+          "precision": null,
+          "recall": null
+        },
+        "ASI02-TOOL-01": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "tn": 0,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "ASI03-PRIV-01": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "tn": 0,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "ASI05-RCE-01": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "tn": 0,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "DPDP-ERA-01": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "tn": 0,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "DPDP-RET-01": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "tn": 1,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "DPDP-SEC-01": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "tn": 2,
+          "precision": null,
+          "recall": null
+        },
+        "DPDP-SEC-02": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "tn": 1,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "DPDP-SEC-03": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "tn": 1,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "LLM01-INJ-01": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "tn": 2,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "LLM02-PII-02": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "tn": 1,
+          "precision": null,
+          "recall": null
+        },
+        "LLM03-SUP-02": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "tn": 1,
+          "precision": null,
+          "recall": null
+        },
+        "LLM05-OUT-01": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "tn": 2,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "LLM06-AGY-01": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "tn": 2,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "LLM07-SYS-01": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "tn": 3,
+          "precision": null,
+          "recall": null
+        },
+        "LLM08-VEC-01": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "tn": 1,
+          "precision": null,
+          "recall": null
+        },
+        "LLM10-CON-01": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "tn": 2,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "PCI-HARD-01": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "tn": 1,
+          "precision": null,
+          "recall": null
+        },
+        "PCI-LLM-01": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "tn": 0,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "PCI-LOG-01": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "tn": 0,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "PCI-SAD-01": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "tn": 0,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "PCI-TLS-01": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "tn": 1,
+          "precision": null,
+          "recall": null
+        },
+        "RBI-PSD-01": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "tn": 0,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "RBI-PSD-02": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "tn": 1,
+          "precision": null,
+          "recall": null
+        },
+        "RBIDL-APP-01": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "tn": 0,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "RBIDL-APP-02": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "tn": 1,
+          "precision": null,
+          "recall": null
+        },
+        "RBIDL-DATA-01": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "tn": 0,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "SECB-CFG-01": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "tn": 1,
+          "precision": null,
+          "recall": null
+        },
+        "SECB-CFG-02": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "tn": 1,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "SECB-LLM-01": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "tn": 1,
+          "precision": null,
+          "recall": null
+        },
+        "SECB-LOG-01": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "tn": 0,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "SECB-PWD-01": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 0,
+          "tn": 0,
+          "precision": 1.0,
+          "recall": 1.0
+        },
+        "SECB-SECRET-01": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "tn": 1,
+          "precision": null,
+          "recall": null
+        }
+      },
+      "unlabelled_failures": [],
+      "cases": [
+        {
+          "case": "agent-tools",
+          "score": 57.4,
+          "failed": [
+            "ASI02-TOOL-01",
+            "ASI03-PRIV-01",
+            "ASI05-RCE-01",
+            "LLM05-OUT-01",
+            "LLM06-AGY-01"
+          ],
+          "missed": [],
+          "false_positives": []
+        },
+        {
+          "case": "android-lender",
+          "score": 37.5,
+          "failed": [
+            "RBIDL-APP-01",
+            "RBIDL-DATA-01"
+          ],
+          "missed": [],
+          "false_positives": []
+        },
+        {
+          "case": "clean-app",
+          "score": 100.0,
+          "failed": [],
+          "missed": [],
+          "false_positives": []
+        },
+        {
+          "case": "fastapi-pii",
+          "score": 56.4,
+          "failed": [
+            "DPDP-ERA-01",
+            "DPDP-RET-01",
+            "DPDP-SEC-02",
+            "DPDP-SEC-03",
+            "SECB-CFG-02",
+            "SECB-LOG-01",
+            "SECB-PWD-01"
+          ],
+          "missed": [],
+          "false_positives": []
+        },
+        {
+          "case": "payments",
+          "score": 42.3,
+          "failed": [
+            "PCI-LLM-01",
+            "PCI-LOG-01",
+            "PCI-SAD-01"
+          ],
+          "missed": [],
+          "false_positives": []
+        },
+        {
+          "case": "rag-app",
+          "score": 85.9,
+          "failed": [
+            "LLM01-INJ-01",
+            "LLM10-CON-01"
+          ],
+          "missed": [],
+          "false_positives": []
+        },
+        {
+          "case": "terraform-region",
+          "score": 54.5,
+          "failed": [
+            "RBI-PSD-01"
+          ],
+          "missed": [],
+          "false_positives": []
+        }
+      ]
+    },
+    "scan_cost": {
+      "cases": [
+        {
+          "case": "agent-tools",
+          "loc": 22,
+          "calls": 1,
+          "input_tokens": 619,
+          "output_tokens": 115,
+          "cost_usd": 0.000473,
+          "seconds": 4.9,
+          "models": [
+            "gemini-3.5-flash-lite"
+          ],
+          "error": null
+        },
+        {
+          "case": "android-lender",
+          "loc": 18,
+          "calls": 3,
+          "input_tokens": 1735,
+          "output_tokens": 591,
+          "cost_usd": 0.001998,
+          "seconds": 23.7,
+          "models": [
+            "gemini-3.5-flash-lite"
+          ],
+          "error": null
+        },
+        {
+          "case": "clean-app",
+          "loc": 44,
+          "calls": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cost_usd": 0,
+          "seconds": 0.9,
+          "models": [],
+          "error": null
+        },
+        {
+          "case": "fastapi-pii",
+          "loc": 33,
+          "calls": 7,
+          "input_tokens": 4560,
+          "output_tokens": 952,
+          "cost_usd": 0.003748,
+          "seconds": 10.3,
+          "models": [
+            "gemini-3.5-flash-lite"
+          ],
+          "error": null
+        },
+        {
+          "case": "payments",
+          "loc": 20,
+          "calls": 1,
+          "input_tokens": 622,
+          "output_tokens": 168,
+          "cost_usd": 0.000607,
+          "seconds": 2.9,
+          "models": [
+            "gemini-3.5-flash-lite"
+          ],
+          "error": null
+        },
+        {
+          "case": "rag-app",
+          "loc": 22,
+          "calls": 1,
+          "input_tokens": 658,
+          "output_tokens": 252,
+          "cost_usd": 0.000827,
+          "seconds": 3.3,
+          "models": [
+            "gemini-3.5-flash-lite"
+          ],
+          "error": null
+        },
+        {
+          "case": "terraform-region",
+          "loc": 9,
+          "calls": 2,
+          "input_tokens": 1065,
+          "output_tokens": 320,
+          "cost_usd": 0.00112,
+          "seconds": 9.6,
+          "models": [
+            "gemini-3.5-flash-lite"
+          ],
+          "error": null
+        }
+      ],
+      "avg_cost_usd": 0.001462,
+      "cost_per_1k_loc_usd": 0.07075
+    },
+    "autopilot": [
+      {
+        "model": "templates",
+        "mode": "templates only",
+        "targets": 11,
+        "fixed": 5,
+        "fix_rate": 0.455,
+        "avg_attempts_per_fix": 1.0,
+        "cost_usd": 0.0,
+        "cost_per_fix_usd": 0.0,
+        "cost_is_estimate": false,
+        "avg_latency_s": 2.5,
+        "errors": [],
+        "cases": [
+          {
+            "case": "agent-tools",
+            "targets": 1,
+            "fixed": 0,
+            "before": 57.4,
+            "after": 57.4,
+            "cost_usd": 0,
+            "not_fixed_reasons": [
+              "no fix template applies and AI is not available"
+            ]
+          },
+          {
+            "case": "android-lender",
+            "targets": 2,
+            "fixed": 0,
+            "before": 37.5,
+            "after": 37.5,
+            "cost_usd": 0,
+            "not_fixed_reasons": [
+              "no fix template applies and AI is not available"
+            ]
+          },
+          {
+            "case": "fastapi-pii",
+            "targets": 5,
+            "fixed": 5,
+            "before": 56.4,
+            "after": 100.0,
+            "cost_usd": 0,
+            "not_fixed_reasons": []
+          },
+          {
+            "case": "payments",
+            "targets": 1,
+            "fixed": 0,
+            "before": 42.3,
+            "after": 42.3,
+            "cost_usd": 0,
+            "not_fixed_reasons": [
+              "no fix template applies and AI is not available"
+            ]
+          },
+          {
+            "case": "rag-app",
+            "targets": 1,
+            "fixed": 0,
+            "before": 85.9,
+            "after": 85.9,
+            "cost_usd": 0,
+            "not_fixed_reasons": [
+              "no fix template applies and AI is not available"
+            ]
+          },
+          {
+            "case": "terraform-region",
+            "targets": 1,
+            "fixed": 0,
+            "before": 54.5,
+            "after": 54.5,
+            "cost_usd": 0,
+            "not_fixed_reasons": [
+              "no fix template applies and AI is not available"
+            ]
+          }
+        ],
+        "price_known": true
+      },
+      {
+        "model": "gemini-3.5-flash",
+        "mode": "agent only",
+        "targets": 11,
+        "fixed": 5,
+        "fix_rate": 0.455,
+        "avg_attempts_per_fix": 1.0,
+        "cost_usd": null,
+        "cost_per_fix_usd": null,
+        "cost_is_estimate": true,
+        "avg_latency_s": 121.6,
+        "errors": [
+          "no published price for this model: cost not computed"
+        ],
+        "cases": [
+          {
+            "case": "agent-tools",
+            "targets": 1,
+            "fixed": 0,
+            "before": 57.4,
+            "after": 57.4,
+            "cost_usd": 0,
+            "not_fixed_reasons": [
+              "the agent made no change"
+            ]
+          },
+          {
+            "case": "android-lender",
+            "targets": 2,
+            "fixed": 2,
+            "before": 37.5,
+            "after": 100.0,
+            "cost_usd": 0,
+            "not_fixed_reasons": []
+          },
+          {
+            "case": "fastapi-pii",
+            "targets": 5,
+            "fixed": 2,
+            "before": 56.4,
+            "after": 77.3,
+            "cost_usd": 0,
+            "not_fixed_reasons": [
+              "stopped after 12 steps without finishing",
+              "the agent made no change"
+            ]
+          },
+          {
+            "case": "payments",
+            "targets": 1,
+            "fixed": 0,
+            "before": 42.3,
+            "after": 42.3,
+            "cost_usd": 0,
+            "not_fixed_reasons": [
+              "stopped after 12 steps without finishing"
+            ]
+          },
+          {
+            "case": "rag-app",
+            "targets": 1,
+            "fixed": 0,
+            "before": 85.9,
+            "after": 85.9,
+            "cost_usd": 0,
+            "not_fixed_reasons": [
+              "stopped after 12 steps without finishing"
+            ]
+          },
+          {
+            "case": "terraform-region",
+            "targets": 1,
+            "fixed": 1,
+            "before": 54.5,
+            "after": 100.0,
+            "cost_usd": 0,
+            "not_fixed_reasons": []
+          }
+        ],
+        "price_known": false
+      },
+      {
+        "model": "gemini-3.1-pro-preview@global",
+        "mode": "agent only",
+        "targets": 11,
+        "fixed": 4,
+        "fix_rate": 0.364,
+        "avg_attempts_per_fix": 1.0,
+        "cost_usd": 1.500841,
+        "cost_per_fix_usd": 0.37521,
+        "cost_is_estimate": true,
+        "avg_latency_s": 124.5,
+        "errors": [],
+        "cases": [
+          {
+            "case": "agent-tools",
+            "targets": 1,
+            "fixed": 0,
+            "before": 57.4,
+            "after": 57.4,
+            "cost_usd": 0.21575,
+            "not_fixed_reasons": [
+              "rule(s) still not passing after the patch: LLM06-AGY-01 (failed), ASI02-TOOL-01 (failed)"
+            ]
+          },
+          {
+            "case": "android-lender",
+            "targets": 2,
+            "fixed": 2,
+            "before": 37.5,
+            "after": 100.0,
+            "cost_usd": 0.028962,
+            "not_fixed_reasons": []
+          },
+          {
+            "case": "fastapi-pii",
+            "targets": 5,
+            "fixed": 1,
+            "before": 56.4,
+            "after": 59.1,
+            "cost_usd": 0.748266,
+            "not_fixed_reasons": [
+              "stopped after 12 steps without finishing",
+              "the patch introduced new finding(s): DPDP-ERA-01 at app/main.py:27"
+            ]
+          },
+          {
+            "case": "payments",
+            "targets": 1,
+            "fixed": 0,
+            "before": 42.3,
+            "after": 42.3,
+            "cost_usd": 0.1372,
+            "not_fixed_reasons": [
+              "rule(s) still not passing after the patch: PCI-LOG-01 (failed), PCI-LLM-01 (failed)"
+            ]
+          },
+          {
+            "case": "rag-app",
+            "targets": 1,
+            "fixed": 0,
+            "before": 85.9,
+            "after": 85.9,
+            "cost_usd": 0.355514,
+            "not_fixed_reasons": [
+              "stopped after 12 steps without finishing"
+            ]
+          },
+          {
+            "case": "terraform-region",
+            "targets": 1,
+            "fixed": 1,
+            "before": 54.5,
+            "after": 100.0,
+            "cost_usd": 0.015148,
+            "not_fixed_reasons": []
+          }
+        ],
+        "price_known": true
+      }
+    ]
+  },
+  "history": [
+    {
+      "run_at": "2026-11-29T11:12:52+00:00",
+      "precision": 1.0,
+      "recall": 1.0,
+      "autopilot": [
+        {
+          "model": "templates",
+          "fix_rate": 0.455,
+          "cost_per_fix_usd": 0.0
+        },
+        {
+          "model": "gemini-3.5-flash",
+          "fix_rate": 0.364,
+          "cost_per_fix_usd": null
+        },
+        {
+          "model": "gemini-3.1-pro-preview@global",
+          "fix_rate": 0.364,
+          "cost_per_fix_usd": 0.321184
+        }
+      ]
+    },
+    {
+      "run_at": "2026-11-29T21:46:50+00:00",
+      "precision": 1.0,
+      "recall": 1.0,
+      "autopilot": [
+        {
+          "model": "templates",
+          "fix_rate": 0.455,
+          "cost_per_fix_usd": 0.0
+        },
+        {
+          "model": "gemini-3.5-flash",
+          "fix_rate": 0.455,
+          "cost_per_fix_usd": null
+        },
+        {
+          "model": "gemini-3.1-pro-preview@global",
+          "fix_rate": 0.364,
+          "cost_per_fix_usd": 0.37521
+        }
+      ]
+    }
+  ]
+}

@@ -17,6 +17,17 @@ export interface PackSummary {
   hybrid: number;
   manual: number;
   unverified_references: number;
+  status: "in_force" | "upcoming" | "voluntary" | "standard";
+  effective_date: string | null;
+  next_effective_date: string | null;
+  applies_to: string[];
+}
+
+export interface SectorProfile {
+  id: string;
+  name: string;
+  description: string;
+  packs: string[];
 }
 
 export interface ChecklistItem {
@@ -195,4 +206,119 @@ export interface CiRepo {
   repo: string;
   runs: number;
   last: CiRun;
+}
+
+export interface AutopilotTarget {
+  detector: string;
+  rule_ids: string[];
+  title: string;
+  severity: Severity;
+  status: "pending" | "fixed" | "gave_up";
+  strategy: "template" | "agent" | null;
+  attempts: number;
+  reason: string;
+  explanation: string;
+  files: string[];
+}
+
+export interface AutopilotRun {
+  id: string;
+  scan_id: string;
+  status: "queued" | "running" | "done" | "error";
+  stage: string;
+  message: string;
+  pr_url: string | null;
+  created_at: string;
+  pr_body: string | null;
+  report: {
+    before_score: number | null;
+    after_score: number | null;
+    targets: AutopilotTarget[];
+    model: string | null;
+    tests_before_ok: boolean | null;
+    changed_files: string[];
+  } | null;
+}
+
+export interface StatBlock { n: number; avg: number | null; median: number | null; p90: number | null; max: number | null }
+
+export interface Economics {
+  currency: { usd_inr: number; fx_source: string; fx_retrieved_on: string };
+  pricing: { source_url: string; retrieved_on: string; contains_estimates: boolean };
+  totals: { ai_calls: number; cost_usd: number; cost_inr: number; scans_with_ai: number; scans_total: number; autopilot_runs: number };
+  per_scan_usd: StatBlock;
+  per_scan_inr: StatBlock;
+  per_autopilot_fix_usd: StatBlock;
+  per_1k_loc_usd: StatBlock;
+  by_task_model: { task: string; model: string; calls: number; input_tokens: number; output_tokens: number; cached_tokens: number; cost_usd: number; cost_inr: number; share: number; avg_latency_ms: number }[];
+  projection: { customers: number; scans_per_month: number; fixes_per_month: number; monthly_usd: number; monthly_inr: number; formula: string };
+}
+
+export interface EvalAutopilot {
+  model: string; mode: string; targets: number; fixed: number; fix_rate: number | null; avg_attempts_per_fix: number | null;
+  cost_usd: number; cost_per_fix_usd: number | null; cost_is_estimate: boolean; avg_latency_s: number | null; errors: string[];
+}
+
+export interface EvalResults {
+  latest: null | {
+    run_at: string; cases: string[];
+    detection: { precision: number | null; recall: number | null; review_accuracy: number | null };
+    autopilot: EvalAutopilot[];
+  };
+  history: { run_at: string; precision: number | null; recall: number | null }[];
+}
+
+export interface FeedbackSummary {
+  total: number;
+  per_rule: { rule_id: string; useful: number; false_positive: number; unclear: number; total: number; precision: number | null }[];
+  recent: { at: string; rule_id: string; verdict: string; comment: string }[];
+  suggestions: { at: string; text: string }[];
+  changes: { date: string; source: string; feedback: string; change: string; rules: string[]; commit: string }[];
+}
+
+export interface StoreSummary { id: string; label: string; kind: string | null; writers: number; risky: boolean }
+
+export interface BlastReport {
+  store_id: string; store: string; kind: string; third_party: boolean;
+  fields: { name: string; category: string; sensitive: boolean; weight: number }[];
+  categories: string[];
+  writers: { code: string; locations: string[] }[];
+  rules: { pack_id: string; rule_id: string; title: string; status: string; severity: string; reference: string }[];
+  exposure_score: number;
+  penalties: { framework: string; obligation: string; reference: string; max_amount: number; currency: string; turnover_pct: number | null; verified: boolean; source_url: string; why: string }[];
+  max_penalty_inr: number | null;
+  suggestions: { action: string; fields: string[]; projected_score: number; reduction: number }[];
+  disclaimer: string;
+}
+
+export interface NoticeSet {
+  store: string; reference: string; source_url: string; label: string; notes: string[];
+  notices: { audience: "board" | "data_principals"; language: string; subject: string; body: string; placeholders: string[]; generated_by: string }[];
+}
+
+export interface ReadinessData {
+  today: string;
+  deadlines: { pack_id: string; pack: string; date: string; days_left: number; label: string; failed_due: number }[];
+  groups: { date: string; days_left: number | null; in_force: boolean;
+    failed: { pack_id: string; rule_id: string; title: string; severity: string }[];
+    needs_review: { pack_id: string; rule_id: string; title: string; severity: string }[] }[];
+}
+
+export interface PrivacyNoticeResult {
+  notices: { language: string; title: string; body: string; generated_by: string }[];
+  facts: Record<string, unknown>;
+  mismatches: string[];
+  notes: string[];
+  reference: string;
+  label: string;
+}
+
+export interface PublicStats { repos_scanned: number; scans: number; findings_fixed: number; autopilot_fixes: number; autopilot_prs: number; certificates_issued: number; waitlist: number; as_of: string; note: string }
+export interface ChangelogEntry { date: string; commit: string; kind: string; scope: string | null; title: string; milestone: string | null }
+export interface StateOfDpdp { pack: string; scans: number; published: boolean; median_score?: number | null; share_below_50?: number | null; top_failures?: { rule_id: string; fail_rate: number; scans: number }[] }
+export interface Traction {
+  days: number;
+  per_day: { day: string; scans: number; signups: number; views: number }[];
+  totals: { scans: number; signups: number; views: number; scanned_targets: number; activated_targets: number; activation_rate: number | null };
+  feedback: { useful: number; false_positive: number; unclear: number };
 }

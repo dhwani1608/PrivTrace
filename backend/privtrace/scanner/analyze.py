@@ -8,6 +8,7 @@ from pathlib import Path
 
 from privtrace.scanner.detectors.pii_names import classify_name
 from privtrace.scanner.detectors.text_detectors import run_text_detectors
+from privtrace.scanner.extra import python_facts, text_facts
 from privtrace.scanner.facts import CodeFacts, ConfigFact, FunctionInfo, Location
 from privtrace.scanner.fetch import is_text_candidate, iter_files, read_text
 from privtrace.scanner.flow.taint import FunctionAnalyzer, FunctionRef, Index, analyze_functions, loc
@@ -27,6 +28,8 @@ _CONSENT_NAME = re.compile(r"(consent|opt_?in|agree|accepted_terms|terms_accepte
 _LOCAL_HOSTS = re.compile(r"^http://(localhost|127\.|0\.0\.0\.0|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[::1\]|[\w\-]+(:\d+)?(/|$)|[\w.\-]+\.(local|internal|svc|cluster\.local)\b)")
 _ENV_DEBUG = re.compile(r"^\s*(DEBUG|FLASK_DEBUG|APP_DEBUG)\s*[=:]\s*['\"]?(true|1|yes|on)['\"]?\s*$", re.I | re.M)
 _ENV_RETENTION = re.compile(r"^\s*([A-Z_]*LOG[A-Z_]*RETENTION[A-Z_]*|retention_days|log_retention_days)\s*[=:]\s*['\"]?(\d+)", re.I | re.M)
+_HTTP_URL = re.compile(r"http://[A-Za-z0-9][\w.-]*(:\d+)?(/\S*)?")
+_CODE_EXT = re.compile(r"\.(py|pyi|js|jsx|ts|tsx|java|kt|go|rb|php|cs|rs|swift|tf|sql|sh|ya?ml|xml)$", re.I)
 _NTP = re.compile(r"\b(ntp|chrony|chronyd|timesyncd|time\.google\.com|pool\.ntp\.org|ntpdate)\b", re.I)
 
 
@@ -42,8 +45,11 @@ def analyze_path(root: Path, root_name: str | None = None) -> CodeFacts:
         if text is None:
             continue
         facts.files_scanned += 1
+        if _CODE_EXT.search(rel):
+            facts.lines_of_code += len(text.splitlines())
         facts.detections.extend(run_text_detectors(rel, text))
         _config_text_checks(rel, text, facts)
+        facts.config.extend(text_facts(rel, text))
         parser = PARSERS.get(abspath.suffix)
         if parser:
             mod = parser.parse(rel, text)
@@ -53,6 +59,7 @@ def analyze_path(root: Path, root_name: str | None = None) -> CodeFacts:
                 modules.append(mod)
     facts.python_files = len(modules)
     if not modules:
+        facts.config = _dedupe_config(facts.config)
         return facts
 
     index = _build_index(modules)
@@ -78,6 +85,7 @@ def analyze_path(root: Path, root_name: str | None = None) -> CodeFacts:
         _module_checks(mod, facts)
 
     facts.sinks.sort(key=lambda s: (s.location.file, s.location.line, s.kind))
+    python_facts(modules, facts)
     facts.config = _dedupe_config(facts.config)
     return facts
 
@@ -166,13 +174,16 @@ def _module_checks(mod: ParsedModule, facts: CodeFacts) -> None:
                 if isinstance(t, ast.Name) and re.search(r"LOG.*RETENTION|RETENTION.*LOG", t.id, re.I):
                     facts.config.append(ConfigFact(kind="log_retention_days", location=loc(mod, node), detail=t.id, value=str(node.value.value)))
         # literal http:// URLs to external hosts
-        if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value.startswith("http://"):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str) and _HTTP_URL.fullmatch(node.value):
             if not _LOCAL_HOSTS.match(node.value):
                 facts.config.append(ConfigFact(kind="insecure_http_url", location=loc(mod, node), detail=node.value.split("?")[0][:100]))
         if isinstance(node, (ast.Import, ast.ImportFrom)):
             names = [a.name for a in node.names] + ([node.module] if isinstance(node, ast.ImportFrom) and node.module else [])
             if any(n and n.split(".")[0] in ("bcrypt", "argon2", "passlib") or (n or "").startswith(("werkzeug.security", "django.contrib.auth.hashers")) for n in names):
                 facts.config.append(ConfigFact(kind="password_hash_lib", location=loc(mod, node), detail=", ".join(n for n in names if n)))
+        # stdlib key-derivation functions are proper password hashes too
+        if isinstance(node, ast.Call) and re.search(r"(^|\.)(scrypt|pbkdf2_hmac)$", ast.unparse(node.func)):
+            facts.config.append(ConfigFact(kind="password_hash_lib", location=loc(mod, node), detail=ast.unparse(node.func)))
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             if _RETENTION_NAME.search(node.name):
                 facts.config.append(ConfigFact(kind="retention_mechanism", location=loc(mod, node), detail=node.name))

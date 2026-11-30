@@ -1,0 +1,118 @@
+# PCI DSS v4.0.1 (June 2024), code-checkable subset. Requirement numbers are from the standard as
+# commonly cited; the document library requires a licence click-through, so references are
+# unverified until checked against the official PDF.
+id: pci-dss-4
+name: PCI DSS v4.0.1 (code subset)
+short_name: PCI DSS
+jurisdiction: Global
+version: "4.0.1"
+source_url: https://www.pcisecuritystandards.org/document_library/
+description: >
+  Card data protection checks that code can show: CVV/CVC never stored, PAN masked/encrypted
+  wherever stored, no card data in logs, no card data sent to LLMs, strong cryptography in transit.
+status: standard
+effective_date: 2025-03-31
+applies_to: [payments, fintech, ecommerce]
+
+rules:
+  - id: PCI-SAD-01
+    title: Card verification code (CVV/CVC) stored
+    reference: "PCI DSS v4.0.1, Req. 3.3.1 / 3.3.1.2 (card verification code not retained after authorization)"
+    reference_verified: false
+    source_url: https://www.pcisecuritystandards.org/document_library/
+    severity: critical
+    check_type: automated
+    detector: data_category_to_sink
+    detector_params: {sinks: storage, match: cvv, label: "card verification codes (CVV/CVC)", applies_if: payments}
+    why_it_matters: Sensitive authentication data must never be stored after authorization, even encrypted. A cvv column or cache entry is a direct violation.
+    remediation: Remove the field; pass CVV straight to the processor (hosted fields / tokenisation) and never persist it.
+    tags: [card-data, storage]
+
+  - id: PCI-PAN-01
+    title: Card numbers (PAN) stored unmasked or unencrypted
+    reference: "PCI DSS v4.0.1, Req. 3.5.1 (PAN rendered unreadable wherever it is stored)"
+    reference_verified: false
+    source_url: https://www.pcisecuritystandards.org/document_library/
+    severity: critical
+    check_type: automated
+    detector: data_category_to_sink
+    detector_params: {sinks: storage, match: card, label: "card numbers (PAN)", applies_if: payments}
+    why_it_matters: Stored PAN must be unreadable (tokenised, truncated, hashed or strongly encrypted).
+    remediation: Store a processor token or the last four digits only; if PAN must be stored, encrypt with keys in KMS.
+    tags: [card-data, storage]
+
+  - id: PCI-LOG-01
+    title: Card data written to logs
+    reference: "PCI DSS v4.0.1, Req. 3.5.1 (PAN unreadable wherever stored, including logs) and Req. 3.3.1 (no SAD after authorization)"
+    reference_verified: false
+    source_url: https://www.pcisecuritystandards.org/document_library/
+    severity: critical
+    check_type: automated
+    detector: data_category_to_sink
+    detector_params: {sinks: [log], match: card, label: "card data", applies_if: payments}
+    why_it_matters: Logs are copied widely and kept long; card data there puts every log store in PCI scope.
+    remediation: Log tokens and last-four only; add a redacting filter that masks 13-19 digit Luhn-valid numbers.
+    tags: [card-data, logging]
+
+  - id: PCI-LLM-01
+    title: Card data sent to an LLM
+    reference: "PCI DSS v4.0.1, Req. 3.5.1 and Req. 12.8 (third-party service providers handling account data)"
+    reference_verified: false
+    source_url: https://www.pcisecuritystandards.org/document_library/
+    severity: critical
+    check_type: automated
+    detector: data_category_to_sink
+    detector_params: {sinks: [llm], match: card, label: "card data", applies_if: payments}
+    why_it_matters: An LLM provider receiving card data becomes part of your cardholder data environment.
+    remediation: Never send card numbers or CVV to a model; redact before prompting.
+    tags: [card-data, ai]
+
+  - id: PCI-HARD-01
+    title: Real-looking card numbers committed in code or fixtures
+    reference: "PCI DSS v4.0.1, Req. 3.5.1 (PAN unreadable wherever stored); Req. 6.5.6 (test data and accounts removed before production)"
+    reference_verified: false
+    source_url: https://www.pcisecuritystandards.org/document_library/
+    severity: high
+    check_type: automated
+    detector: identifiers_hardcoded
+    why_it_matters: Luhn-valid numbers in repos are stored PAN unless proven to be test numbers.
+    remediation: Use the processor's published test card numbers and keep fixtures out of production images.
+    tags: [card-data, test-data]
+
+  - id: PCI-TLS-01
+    title: Strong cryptography for transmission
+    reference: "PCI DSS v4.0.1, Req. 4.2.1 (strong cryptography to protect PAN during transmission over open, public networks)"
+    reference_verified: false
+    source_url: https://www.pcisecuritystandards.org/document_library/
+    severity: high
+    check_type: automated
+    detector: insecure_transport
+    why_it_matters: Plain HTTP or disabled certificate verification exposes card data in transit.
+    remediation: HTTPS only, certificate verification on, TLS 1.2+.
+    tags: [transport]
+
+  - id: PCI-AUTH-01
+    title: MFA for access into the cardholder data environment
+    reference: "PCI DSS v4.0.1, Req. 8.4.2 (MFA for all access into the CDE)"
+    reference_verified: false
+    source_url: https://www.pcisecuritystandards.org/document_library/
+    severity: high
+    check_type: hybrid
+    detector: mechanism_present
+    detector_params: {kinds: [mfa_present], label: "an MFA mechanism", applies_if: payments}
+    question: Is MFA enforced for every person and admin who can access systems that store or process card data?
+    why_it_matters: Credential theft is the most common way into payment environments.
+    remediation: Enforce MFA at the identity provider and for admin panels.
+    tags: [authentication]
+
+  - id: PCI-SCOPE-01
+    title: Card entry handled by the processor (hosted fields / redirect)
+    reference: "PCI DSS v4.0.1 scoping guidance; SAQ A eligibility (card data never touches merchant systems)"
+    reference_verified: false
+    source_url: https://www.pcisecuritystandards.org/document_library/
+    severity: medium
+    check_type: manual
+    question: Is card entry done in the processor's hosted fields, iframe or redirect so card data never reaches your servers?
+    why_it_matters: Keeping card data off your systems shrinks PCI scope dramatically.
+    remediation: Use Stripe Elements / Razorpay Checkout or similar; store only tokens.
+    tags: [scope]

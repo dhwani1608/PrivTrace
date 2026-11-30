@@ -44,13 +44,65 @@ def packs_list(
     if not packs:
         console.print("[yellow]No packs found.[/yellow]")
         return
-    table = Table("id", "name", "jurisdiction", "version", "auto", "hybrid", "manual")
+    table = Table("id", "name", "jurisdiction", "status", "next date", "auto", "hybrid", "manual")
     for p in packs.values():
         s = p.summary()
         table.add_row(
-            s["id"], s["name"], s["jurisdiction"], s["version"],
+            s["id"], s["name"], s["jurisdiction"], s["status"], s["next_effective_date"] or "",
             str(s["automated"]), str(s["hybrid"]), str(s["manual"]),
         )
+    console.print(table)
+
+
+@packs_app.command("validate")
+def packs_validate(
+    packs_dir: Path | None = typer.Option(None, help="Override the packs directory."),
+) -> None:
+    """Validate every pack (schema, detectors, effective dates) and every sector profile. Exit 1 on error."""
+    from privtrace.packs.profiles import load_profiles
+
+    try:
+        packs = load_packs(packs_dir)
+    except PackLoadError as e:
+        console.print(f"[red]invalid:[/red] {e}")
+        raise typer.Exit(1) from e
+    problems = [f"{r.id}: no effective_date (rule or pack)" for p in packs.values() for r in p.rules
+                if p.rule_effective_date(r) is None]
+    for prof in load_profiles():
+        problems += [f"profile {prof.id}: unknown pack {x}" for x in prof.packs if x not in packs]
+    for msg in problems:
+        console.print(f"[red]invalid:[/red] {msg}")
+    if problems:
+        raise typer.Exit(1)
+    n = sum(len(p.rules) for p in packs.values())
+    console.print(f"[green]ok[/green] · {len(packs)} packs · {n} rules · {len(load_profiles())} profiles")
+
+
+@packs_app.command("schema")
+def packs_schema(
+    out: Path = typer.Option(Path(__file__).resolve().parents[2] / "packs" / "pack.schema.json", help="Output file."),
+) -> None:
+    """Write the JSON Schema for pack YAML files (for editor validation)."""
+    import json
+
+    from privtrace.packs.schema import Pack
+
+    schema = Pack.model_json_schema()
+    schema["$schema"] = "https://json-schema.org/draft/2020-12/schema"
+    schema["title"] = "PrivTrace compliance pack"
+    out.write_text(json.dumps(schema, indent=2) + chr(10), encoding="utf-8")
+    console.print(f"wrote {out}")
+
+
+@packs_app.command("profiles")
+def packs_profiles() -> None:
+    """List sector profiles (presets of packs)."""
+    from privtrace.packs.profiles import load_profiles
+
+    _utf8_stdout()
+    table = Table("id", "name", "packs")
+    for prof in load_profiles():
+        table.add_row(prof.id, prof.name, ", ".join(prof.packs))
     console.print(table)
 
 
@@ -171,18 +223,32 @@ def scan(
     history: bool = typer.Option(True, help="Diff against, and save, the last scan of this folder (.privtrace/)."),
     packs_dir: Path | None = typer.Option(None, help="Override the packs directory."),
     fail_under: float | None = typer.Option(None, help="Exit 1 if the overall score is below this (CI)."),
-    ai: bool = typer.Option(True, help="Use Gemini for explanations if GEMINI_API_KEY and GEMINI_MODEL are set."),
+    ai: bool = typer.Option(True, help="Use Gemini for explanations (config/models.yaml; Vertex AI or GEMINI_API_KEY)."),
+    ai_batch: bool = typer.Option(False, "--ai-batch", help="Request explanations through the Gemini Batch API "
+                                  "(half price, completes within 24h; for scheduled scans)."),
+    gcloud_token: bool = typer.Option(False, "--gcloud-token", help="Use `gcloud auth print-access-token` for Vertex AI."),
 ) -> None:
     """Scan a local codebase against the selected compliance packs."""
-    from privtrace.ai.gateway import gateway_from_settings
+    from privtrace.ai.gateway import AIGateway, gateway_from_settings
     from privtrace.core.redaction import install_log_redaction
     from privtrace.models.results import ScanResult
     from privtrace.scan import run_scan
 
+    _utf8_stdout()
     install_log_redaction()
-    gateway = gateway_from_settings() if ai else None
+    creds = None
+    if gcloud_token:
+        from privtrace.ai.router import gcloud_credentials
+
+        creds = gcloud_credentials()
+    if creds is not None and ai:
+        from privtrace.ai.client import RoutedTransport
+
+        gateway: AIGateway | None = AIGateway(RoutedTransport(credentials=creds))
+    else:
+        gateway = gateway_from_settings() if ai else None
     if ai and gateway is None:
-        console.print("[dim]AI explanations off (set GEMINI_API_KEY and GEMINI_MODEL to enable).[/dim]")
+        console.print("[dim]AI explanations off (configure Vertex AI credentials or GEMINI_API_KEY to enable).[/dim]")
 
     answers = _load_answers(answers_file, answer)
     prev = None
@@ -196,7 +262,16 @@ def scan(
             prev = None
     try:
         result, _ = run_scan(target.resolve(), packs.split(","), answers, packs_dir=packs_dir,
-                             baseline=prev, ai=gateway)
+                             baseline=prev, ai=None if ai_batch else gateway)
+        if ai_batch and gateway is not None:
+            from privtrace.ai.batch import batch_enrich
+            from privtrace.ai.router import make_genai_client
+
+            all_packs = load_packs(packs_dir)
+            console.print("[dim]Submitting explanations to the Gemini Batch API (this can take a while)...[/dim]")
+            n = batch_enrich(result, [all_packs[p] for p in result.packs], target.resolve(),
+                             make_genai_client(credentials=creds), gateway=gateway)
+            console.print(f"[dim]{n} explanation(s) attached from the batch job.[/dim]")
     except PackLoadError as e:
         console.print(f"[red]error:[/red] {e}")
         raise typer.Exit(2) from e
@@ -624,6 +699,7 @@ def baseline_update(
 def init(
     path: Path = typer.Option(Path(".privtrace.yml"), "--path", help="Where to write the config."),
     packs: str | None = typer.Option(None, help="Comma-separated packs (skips the pack question)."),
+    profile: str | None = typer.Option(None, help="Sector profile id (see `privtrace packs profiles`); pre-selects packs."),
     answer: list[str] = typer.Option([], "--answer", help="RULE_ID=yes|no|not_sure (repeatable, skips that question)."),
     skip_checklist: bool = typer.Option(False, "--skip-checklist", help="Do not ask the manual checklist questions."),
     min_score: float | None = typer.Option(None, help="Overall score threshold for the gate."),
@@ -646,13 +722,33 @@ def init(
         console.print(f"[red]error:[/red] {e}")
         raise typer.Exit(2) from e
 
-    interactive = packs is None
+    from privtrace.packs.profiles import get_profile, load_profiles
+
+    interactive = packs is None and profile is None
+    default_packs = "dpdp-2023,certin-2022,security-baseline"
+    if profile is not None:
+        prof = get_profile(profile)
+        if prof is None:
+            console.print(f"[red]error:[/red] unknown profile {profile!r}; available: "
+                          + ", ".join(p.id for p in load_profiles()))
+            raise typer.Exit(2)
+        default_packs = ",".join(prof.packs)
+        if packs is None:
+            packs = default_packs
     if packs is None:
         console.rule("PrivTrace init")
+        profiles = load_profiles()
+        if profiles:
+            console.print("Sector profiles:")
+            for i, prof in enumerate(profiles, 1):
+                console.print(f"  [bold]{i}[/bold]. {escape(prof.name)} [dim]({', '.join(prof.packs)})[/dim]")
+            pick = typer.prompt("Pick a profile number (Enter to choose packs yourself)", default="", show_default=False).strip()
+            if pick.isdigit() and 1 <= int(pick) <= len(profiles):
+                default_packs = ",".join(profiles[int(pick) - 1].packs)
         for p in all_packs.values():
-            console.print(f"  [bold]{p.id}[/bold]  {escape(p.name)} [dim]({p.jurisdiction}, {len(p.rules)} rules)[/dim]")
-        packs = typer.prompt("Which packs apply to this repository? (comma-separated)",
-                             default="dpdp-2023,certin-2022,security-baseline")
+            console.print(f"  [bold]{p.id}[/bold]  {escape(p.name)} [dim]({p.jurisdiction}, {p.status.value}, {len(p.rules)} rules)[/dim]")
+        packs = typer.prompt("Which packs apply to this repository? (comma-separated, edit freely)",
+                             default=default_packs)
     try:
         ids = resolve_pack_ids(packs.split(","), all_packs)
     except PackLoadError as e:
@@ -706,6 +802,11 @@ def init(
 def verify(
     config: Path = typer.Option(..., exists=True, dir_okay=False, help="Verify config YAML (see demo/verify-*.yaml)."),
     out: Path | None = typer.Option(None, help="Write the verify report as JSON."),
+    certificate: Path | None = typer.Option(None, help="On PASS, write a signed Erasure Proof Certificate (JSON + .html)."),
+    repo: str | None = typer.Option(None, help="Repository named on the certificate (default: git remote or folder)."),
+    commit: str | None = typer.Option(None, help="Commit SHA on the certificate (default: git rev-parse HEAD)."),
+    upload: str | None = typer.Option(None, help="PrivTrace server URL to publish the certificate at /verify/<id>."),
+    upload_token: str | None = typer.Option(None, envvar="PRIVTRACE_CI_TOKEN", help="Bearer token for --upload."),
 ) -> None:
     """Runtime deletion test: create a canary user, delete it, search every store for leftovers.
 
@@ -714,6 +815,7 @@ def verify(
     from privtrace.verify.canary import VerifyConfig, run_verify
 
     cfg = VerifyConfig.load(config)
+    _utf8_stdout()
     console.rule(f"PrivTrace verify · {cfg.name}")
     report = run_verify(cfg)
     if report.error:
@@ -727,7 +829,200 @@ def verify(
     console.print(f"canary: {report.canary} · user id: {report.user_id}")
     if out:
         out.write_text(report.model_dump_json(indent=2), encoding="utf-8")
+    if certificate and report.passed:
+        issue_and_publish_certificate(report, cfg, certificate, repo=repo, commit=commit, upload=upload, token=upload_token)
+    elif certificate:
+        console.print("[yellow]No certificate: verification did not pass.[/yellow]")
     raise typer.Exit(0 if report.passed else 1)
+
+
+def issue_and_publish_certificate(report, cfg, path: Path, *, repo: str | None, commit: str | None,
+                                  upload: str | None, token: str | None) -> None:
+    import subprocess
+
+    import httpx
+
+    from privtrace.verify.certificate import git_commit, issue_certificate, render_certificate_html
+    from privtrace.verify.signing import signer_from_settings
+
+    here = Path.cwd()
+    if repo is None:
+        try:
+            r = subprocess.run(["git", "config", "--get", "remote.origin.url"], capture_output=True, text=True, timeout=10)
+            repo = r.stdout.strip() or here.name
+        except OSError:
+            repo = here.name
+    cert = issue_certificate(report, signer_from_settings(), repo=repo, commit_sha=commit or git_commit(here), cfg=cfg)
+    # privtrace-ignore: DPDP-ERA-01 reason="certificate file chosen by the user; 'name' here is a folder name (Path.name), not personal data"
+    path.write_text(cert.model_dump_json(indent=2), encoding="utf-8")
+    path.with_suffix(".html").write_text(render_certificate_html(cert), encoding="utf-8")
+    console.print(f"[green]Erasure Proof Certificate[/green] {cert.cert_id} signed with {cert.key_kind} key "
+                  f"{escape(cert.key_id)} → {path} (+ .html)")
+    if upload:
+        try:
+            r = httpx.post(upload.rstrip("/") + "/api/certificates", content=cert.model_dump_json(),
+                           headers={"Authorization": f"Bearer {token or ''}", "Content-Type": "application/json"}, timeout=30)
+            r.raise_for_status()
+            console.print(f"Published: {r.json()['url']}")
+        except httpx.HTTPError as e:
+            console.print(f"[yellow]warning:[/yellow] upload failed ({escape(str(e))[:200]})")
+
+
+@app.command("eval")
+def eval_cmd(
+    models: str = typer.Option("templates", help="Comma-separated: 'templates' and/or Gemini 'id[@location]' specs."),
+    gcloud_token: bool = typer.Option(False, "--gcloud-token", help="Use `gcloud auth print-access-token` for Vertex AI."),
+    no_save: bool = typer.Option(False, "--no-save", help="Print only; don't write evals/RESULTS.md and results.json."),
+) -> None:
+    """Run the eval harness: detection precision/recall + Autopilot fix rate per model."""
+    from privtrace.ai.router import gcloud_credentials
+    from privtrace.evals.harness import evals_dir, render_markdown, run_eval, save_results
+
+    _utf8_stdout()
+    creds = gcloud_credentials() if gcloud_token else None
+    run = run_eval([m.strip() for m in models.split(",") if m.strip()], credentials=creds)
+    console.print(render_markdown(run))
+    if not no_save:
+        save_results(run)
+        console.print(f"[green]wrote {evals_dir() / 'RESULTS.md'}[/green]")
+
+
+@app.command()
+def mcp(
+    root: list[Path] = typer.Option([], "--root", help="Directory scan_repo may read (repeatable; default: current directory)."),
+    http: bool = typer.Option(False, "--http", help="Serve streamable HTTP instead of stdio."),
+    port: int = typer.Option(8765, help="HTTP port (binds 127.0.0.1 only)."),
+) -> None:
+    """Run the PrivTrace MCP server (read-only tools for AI coding assistants). Needs `pip install privtrace[mcp]`."""
+    import logging
+    import sys
+
+    from privtrace.mcp_server.server import Guard, build_server
+
+    logging.basicConfig(stream=sys.stderr, level=logging.WARNING)  # stdout belongs to the MCP protocol
+    server = build_server(Guard([r.resolve() for r in root] or None))
+    if http:
+        import uvicorn
+
+        uvicorn.run(server.streamable_http_app(host="127.0.0.1"), host="127.0.0.1", port=port, log_level="warning")
+    else:
+        server.run("stdio")
+
+
+@app.command("export-metrics")
+def export_metrics(
+    table: str = typer.Option(..., help="BigQuery table 'project.dataset.table' (schema: deploy/bigquery_schema.json)."),
+    days: int = typer.Option(30, help="Export scans from the last N days."),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Print the anonymised rows instead of sending them."),
+) -> None:
+    """Export anonymised scan metrics (no repo names, paths or code) to BigQuery."""
+    import json as _json
+    from datetime import UTC, datetime, timedelta
+
+    from privtrace.analytics import anonymise, export_bigquery, load_rows
+    from privtrace.db.session import get_sessionmaker
+
+    rows = [anonymise(r) for r in load_rows(get_sessionmaker(), datetime.now(UTC) - timedelta(days=days))]
+    if dry_run:
+        console.print_json(_json.dumps(rows[:5]))
+        console.print(f"{len(rows)} row(s)")
+        return
+    console.print(f"exported {export_bigquery(rows, table)} row(s) to {table}")
+
+
+@app.command("changelog")
+def changelog_cmd(
+    out: Path = typer.Option(Path(__file__).resolve().parents[2] / "config" / "changelog.json", help="Output JSON."),
+    limit: int = typer.Option(200, help="Most recent commits to include."),
+) -> None:
+    """Generate the public /changelog from git history (subjects only; no diffs, no author emails)."""
+    import json as _json
+    import re as _re
+    import subprocess
+
+    fmt = "%h%x1f%ad%x1f%s"
+    r = subprocess.run(["git", "log", f"-{limit}", "--no-merges", f"--pretty=format:{fmt}", "--date=short"],
+                       capture_output=True, text=True, cwd=out.parent, timeout=60, check=True)
+    entries = []
+    for line in r.stdout.splitlines():
+        sha, day, subject = line.split("\x1f", 2)
+        m = _re.match(r"^(feat|fix|docs|chore|refactor|perf|test|brand)(\(([^)]+)\))?!?:\s*(.+)$", subject)
+        kind, scope, title = (m.group(1), m.group(3), m.group(4)) if m else ("change", None, subject)
+        if kind in ("chore", "test"):
+            continue
+        milestone = (_re.search(r"\bm(\d+)\b", scope or "") or _re.search(r"\(M(\d+)\)", subject))
+        entries.append({"date": day, "commit": sha, "kind": kind, "scope": scope, "title": title,
+                        "milestone": f"v3 milestone {milestone.group(1)}" if milestone else None})
+    out.write_text(_json.dumps(entries, indent=2, ensure_ascii=False) + chr(10), encoding="utf-8")
+    console.print(f"wrote {len(entries)} entries to {out}")
+
+
+@app.command("economics-doc")
+def economics_doc(
+    out: Path = typer.Option(Path(__file__).resolve().parents[2] / "docs" / "UNIT_ECONOMICS.md", help="Output file."),
+    customers: int = typer.Option(50), scans: int = typer.Option(60), fixes: int = typer.Option(10),
+) -> None:
+    """Write docs/UNIT_ECONOMICS.md from measured eval token usage and config/pricing.yaml."""
+    from privtrace.admin.unit_economics import render_unit_economics
+    from privtrace.evals.harness import load_results
+
+    out.write_text(render_unit_economics(load_results(), customers=customers, scans=scans, fixes=fixes), encoding="utf-8")
+    console.print(f"wrote {out}")
+
+
+@app.command()
+def autopilot(
+    path: Path = typer.Argument(Path("."), exists=True, file_okay=False, help="Repository to fix."),
+    packs: str | None = typer.Option(None, help="Comma-separated packs (default: from .privtrace.yml)."),
+    top: int = typer.Option(3, help="Fix the top N failing finding groups."),
+    rule: list[str] = typer.Option([], "--rule", help="Only these rule ids (repeatable)."),
+    out: Path = typer.Option(Path("privtrace-autopilot"), help="Where to write autopilot.patch and PR_BODY.md."),
+    pr: str | None = typer.Option(None, help="Open a PR on https://github.com/<owner>/<repo> through the GitHub App."),
+    no_ai: bool = typer.Option(False, "--no-ai", help="Use only deterministic fix templates."),
+    model: str | None = typer.Option(None, help="Agent model 'id[@location]' (default: config/models.yaml)."),
+    apply: bool = typer.Option(False, "--apply", help="Also apply the accepted changes to the working tree."),
+) -> None:
+    """Find → fix → prove: patch the top findings in a sandbox; keep only patches that re-scan clean."""
+    from privtrace.ai.router import load_router
+    from privtrace.autopilot.agent import agent_factory
+    from privtrace.autopilot.pr import github_app_from_settings, render_pr_title, write_patch_bundle
+    from privtrace.autopilot.runner import run_autopilot
+
+    _utf8_stdout()
+    root = path.resolve()
+    all_packs = load_packs()
+    cfg = resolve_config(root, None, all_packs)
+    pack_ids = packs.split(",") if packs else (cfg.packs if cfg else ["dpdp", "security"])
+    task = load_router().task("autopilot")
+    factory = (lambda: None) if no_ai else agent_factory(model)
+
+    console.rule(f"PrivTrace Autopilot · {root.name}")
+    report = run_autopilot(root, pack_ids, top=top, rule_ids=rule or None, model_factory=factory,
+                           answers=cfg.manual_answers if cfg else None, max_steps=task.max_steps,
+                           on_stage=lambda s: console.print(f"[dim]· {s}[/dim]"))
+    t = Table("Rule(s)", "Result", "How", "Attempts", "Why")
+    for tr in report.targets:
+        style = "green" if tr.status == "fixed" else "yellow"
+        t.add_row(", ".join(tr.rule_ids), f"[{style}]{tr.status}[/{style}]", tr.strategy or "-", str(tr.attempts), escape(tr.reason[:120]))
+    console.print(t)
+    console.print(f"Score {report.before_score} → [bold]{report.after_score}[/bold] · {len(report.fixed)} fixed · model: {report.model or 'none (templates only)'}")
+    if not report.fixed:
+        raise typer.Exit(1)
+    patch, body = write_patch_bundle(report, out)
+    console.print(f"Wrote {patch} and {body}")
+    if apply:
+        for rel, text in report.file_contents.items():
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_text(text, encoding="utf-8")
+        console.print(f"Applied {len(report.file_contents)} file(s) to {root}")
+    if pr:
+        gh = github_app_from_settings()
+        if gh is None:
+            console.print("[yellow]No GitHub App credentials (PRIVTRACE_GITHUB_APP_ID / _PRIVATE_KEY): "
+                          "open the PR yourself with PR_BODY.md.[/yellow]")
+        else:
+            res = gh.open_pr(pr, report)
+            console.print(f"[green]Opened PR #{res.number}[/green] {res.url} ({escape(render_pr_title(report))})")
 
 
 @packs_app.command("legal-todo")

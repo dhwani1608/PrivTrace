@@ -1,0 +1,13 @@
+packs: [owasp-llm-2025]
+expect_failed:
+  - LLM01-INJ-01   # user_name interpolated into system_instruction
+  - LLM10-CON-01   # no max_output_tokens
+expect_not_failed:
+  - LLM05-OUT-01   # output is returned, not executed
+  - LLM06-AGY-01   # no tools
+  - LLM07-SYS-01   # no secrets in the system prompt
+  - LLM03-SUP-02   # no model downloads
+  - LLM02-PII-02   # no logging
+# needs_review (not "failed") by design: LLM08-VEC-01 (query without where=), LLM10-CON-02
+expect_review:
+  - LLM08-VEC-01

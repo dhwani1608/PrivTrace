@@ -15,6 +15,9 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install "./backend[dev]"
+      - name: Validate compliance packs and profiles
+        run: privtrace packs validate
+        working-directory: backend
       - run: pytest
         working-directory: backend
   frontend:

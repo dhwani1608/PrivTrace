@@ -12,6 +12,9 @@ jurisdiction: IN            # ISO code, "EU" or "Global"
 version: "2026-01"          # version / date of the text you followed
 source_url: https://...     # official text
 description: One paragraph shown in the pack picker.
+status: in_force            # in_force | upcoming | voluntary | standard (badge in the picker)
+effective_date: 2027-05-13  # when the framework applies; rules inherit it
+applies_to: [fintech, lender]   # sectors; used by profiles and the picker
 
 rules:
   - id: MYF-SEC-01                  # UPPER-CASE segments joined by '-'; unique within the pack
@@ -27,6 +30,9 @@ rules:
     why_it_matters: Plain language, for developers.
     remediation: What to change.
     tags: [logging]
+    effective_date: 2026-11-13       # optional: overrides the pack date (drives the readiness timeline)
+    applies_to: [lender]             # optional
+    status: in_force                 # optional: a binding rule inside a voluntary/upcoming pack
     fix_prompt_hints:                # optional: extra guidance added to AI fix prompts
       - "Never log request.body() or whole payloads; log user_id instead."
 ```
@@ -36,6 +42,17 @@ section 6 ("What a correct fix looks like") of every copy-paste AI fix prompt fo
 "use argon2 or bcrypt, never plain SHA-256" or "the delete path must also cover Redis keys
 `user:{id}:*` and pgvector rows". Keep each hint one sentence, concrete, and free of real data.
 See `docs/FIX_PROMPTS.md`.
+
+Every rule must end up with an effective date (its own or the pack's). Use `voluntary` with
+`low` severity for guidelines without legal force.
+
+Validate with `privtrace packs validate` (CI runs it on every PR) and regenerate the editor
+schema with `privtrace packs schema` (writes `packs/pack.schema.json`; add
+`# yaml-language-server: $schema=pack.schema.json` at the top of a pack for autocompletion).
+Then run `privtrace packs legal-todo` so unverified references appear in
+`docs/LEGAL_REVIEW_TODO.md`, and add a passing and a failing fixture for each automated rule:
+`backend/tests/test_packs_v3.py` picks rules up automatically when their detector + params map
+to an existing fixture, and fails loudly when a new combination needs one.
 
 Validation rejects: missing/empty `reference`, duplicate rule ids, automated rules without a `detector`, manual rules without a `question`, and any `detector` that is not registered.
 
@@ -88,3 +105,38 @@ Use the facts the scanner already extracted (`facts.sinks`, `facts.models`, `fac
 ## 5. Legal review
 
 Run `privtrace packs legal-todo` to regenerate `docs/LEGAL_REVIEW_TODO.md`. A test fails if an unverified reference is missing from it.
+
+
+## v3 checks (generic, parameterised)
+
+| Check | What it looks at | Params |
+|---|---|---|
+| `config_findings` | any fact kind from `scanner/extra.py` is a finding | `kinds`, `status` (failed), `ok`, `bad` (`{n}`), `applies_if` |
+| `mechanism_present` | evidence that a mechanism exists (signal facts) | `kinds`, `label`, `missing_status` (needs_review), `applies_if` |
+| `data_stored_outside_india` | cloud regions and managed datastore hosts in Terraform/k8s/compose/.env/YAML/JSON/code | `status` |
+| `processors_abroad` | payment/AI processor endpoints and SDKs, India vs abroad | `categories`, `status` |
+| `android_restricted_permissions` | `AndroidManifest.xml` contacts/call log/SMS/telephony/storage permissions | `permissions` |
+| `android_one_time_permissions` | camera / microphone / location permissions (review) | `permissions` |
+| `consent_withdrawal_parity` | consent capture without a withdraw/revoke path | `status` |
+| `data_category_to_sink` | data of a category (or card/CVV names) reaching logs, LLMs or storage | `sinks` (list or `storage`), `categories` or `match: card|cvv`, `status`, `label`, `applies_if` |
+| `api_endpoints_authenticated` | state-changing routes with no auth dependency | `status` |
+
+`applies_if` (rule is `not_assessable` otherwise): `always`, `llm`, `chat_ui`, `pii_store`,
+`analytics`, `ai_media`, `routes`, `phi`, `payments`, `android`, `infra`, `mcp`, `agent`.
+
+Fact kinds produced by `scanner/extra.py`: `android_permission`, `cloud_region`,
+`datastore_host`, `payment_processor`, `ai_processor`, `mcp_server`, `mcp_broad_access`,
+`chat_ui`, `ai_disclosure`, `ai_sdk_pinned` / `ai_sdk_unpinned`, `prompt_injection_risk`,
+`system_prompt_secret`, `llm_no_token_limit`, `llm_no_timeout`, `llm_output_unsafe_sink`,
+`llm_tool_dangerous` / `llm_tool_gated`, `vector_query_filtered` / `vector_query_unfiltered`,
+`model_download_unpinned`, `trust_remote_code`, `unsafe_model_load`, `cvv_field`,
+`ai_decision_logged`, and the keyword signals in `SIGNALS` (`gpc_honoured`, `do_not_sell`,
+`mfa_present`, `encryption_at_rest`, `tls_to_datastore`, `human_oversight`, `grievance_channel`,
+`ai_content_marked`, `ai_media_generation`, `rate_limit`, `audit_logging`, `log_integrity`,
+`data_classification`, `consent_manager_integration`, `breach_process`, `consent_withdrawal`,
+`consent_grant`, `privacy_policy_link`, `time_sync_india`, `agent_memory_no_ttl`, `phi_marker`).
+
+## Sector profiles
+
+`config/profiles.yaml` maps a sector to a pack preset (UI chips, `privtrace init --profile <id>`,
+`GET /api/profiles`). `privtrace packs validate` checks every profile only names existing packs.

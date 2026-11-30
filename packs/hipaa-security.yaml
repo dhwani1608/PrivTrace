@@ -1,0 +1,117 @@
+# HIPAA Security Rule, 45 CFR Part 164 Subpart C, code-checkable subset.
+# Section numbers are as commonly cited; verify against eCFR before marking verified.
+id: hipaa-security
+name: HIPAA Security Rule (45 CFR 164 Subpart C), code subset
+short_name: HIPAA
+jurisdiction: US
+version: "45 CFR 164.302-318"
+source_url: https://www.ecfr.gov/current/title-45/subtitle-A/subchapter-C/part-164/subpart-C
+description: >
+  Technical safeguards for electronic protected health information (ePHI) that code can show:
+  encryption, audit controls, transmission security, authentication, and PHI sent to third-party
+  AI without safeguards.
+status: in_force
+effective_date: 2005-04-20
+applies_to: [healthtech, selling-to-us]
+
+rules:
+  - id: HIPAA-ENC-01
+    title: Health data stored without encryption
+    reference: "45 CFR 164.312(a)(2)(iv) (encryption and decryption, addressable)"
+    reference_verified: false
+    source_url: https://www.ecfr.gov/current/title-45/subtitle-A/subchapter-C/part-164/subpart-C
+    severity: high
+    check_type: automated
+    detector: data_category_to_sink
+    detector_params: {sinks: storage, categories: [health], status: needs_review, label: "health data (ePHI)", applies_if: phi}
+    why_it_matters: Encryption of ePHI at rest is an addressable safeguard; unencrypted ePHI also loses breach safe-harbour treatment.
+    remediation: Encrypt ePHI fields and stores with KMS-managed keys, or document why an equivalent measure is used.
+    tags: [phi, encryption]
+
+  - id: HIPAA-AI-01
+    title: Health data sent to a third-party AI without safeguards
+    reference: "45 CFR 164.308(b)(1) and 164.314(a) (business associate contracts); 164.312(e)(1) (transmission security)"
+    reference_verified: false
+    source_url: https://www.ecfr.gov/current/title-45/subtitle-A/subchapter-C/part-164/subpart-C
+    severity: critical
+    check_type: automated
+    detector: data_category_to_sink
+    detector_params: {sinks: [llm], categories: [health], label: "health data (ePHI)", applies_if: phi}
+    why_it_matters: An AI vendor receiving ePHI is a business associate; without a BAA and minimisation, sending it is a disclosure.
+    remediation: Redact/de-identify before prompting, and use only AI services covered by a signed BAA.
+    tags: [phi, ai]
+
+  - id: HIPAA-LOG-01
+    title: Health data written to application logs
+    reference: "45 CFR 164.312(b) (audit controls) and 164.502(b) (minimum necessary)"
+    reference_verified: false
+    source_url: https://www.ecfr.gov/current/title-45/subtitle-A/subchapter-C/part-164/subpart-C
+    severity: high
+    check_type: automated
+    detector: data_category_to_sink
+    detector_params: {sinks: [log], categories: [health], label: "health data (ePHI)", applies_if: phi}
+    why_it_matters: Logs spread ePHI to systems without the access controls the record store has.
+    remediation: Log record ids, not clinical content; add a redacting log filter.
+    tags: [phi, logging]
+
+  - id: HIPAA-AUD-01
+    title: Audit logging of access to health records
+    reference: "45 CFR 164.312(b) (audit controls)"
+    reference_verified: false
+    source_url: https://www.ecfr.gov/current/title-45/subtitle-A/subchapter-C/part-164/subpart-C
+    severity: high
+    check_type: hybrid
+    detector: mechanism_present
+    detector_params: {kinds: [audit_logging], label: "audit logging of record access", applies_if: phi}
+    question: Is every read and change of a health record logged (who, what record, when, from where) in a tamper-resistant audit log?
+    why_it_matters: Audit controls are required; they are how inappropriate access is detected and investigated.
+    remediation: Add an access-audit event in the data-access layer and write it to append-only storage.
+    tags: [phi, audit]
+
+  - id: HIPAA-TX-01
+    title: Transmission security for ePHI
+    reference: "45 CFR 164.312(e)(1) (transmission security)"
+    reference_verified: false
+    source_url: https://www.ecfr.gov/current/title-45/subtitle-A/subchapter-C/part-164/subpart-C
+    severity: high
+    check_type: automated
+    detector: insecure_transport
+    why_it_matters: ePHI over plain HTTP or with disabled verification can be intercepted.
+    remediation: Use TLS everywhere with verification on.
+    tags: [phi, transport]
+
+  - id: HIPAA-AUTH-01
+    title: Person or entity authentication
+    reference: "45 CFR 164.312(d) (person or entity authentication)"
+    reference_verified: false
+    source_url: https://www.ecfr.gov/current/title-45/subtitle-A/subchapter-C/part-164/subpart-C
+    severity: high
+    check_type: automated
+    detector: api_endpoints_authenticated
+    why_it_matters: Endpoints that change data must verify who is calling.
+    remediation: Require authentication on every state-changing endpoint.
+    tags: [phi, access-control]
+
+  - id: HIPAA-RA-01
+    title: Security risk analysis performed
+    reference: "45 CFR 164.308(a)(1)(ii)(A) (risk analysis)"
+    reference_verified: false
+    source_url: https://www.ecfr.gov/current/title-45/subtitle-A/subchapter-C/part-164/subpart-C
+    severity: medium
+    check_type: manual
+    question: Have you completed and documented a risk analysis of where ePHI is created, stored and transmitted, including AI vendors?
+    why_it_matters: The risk analysis is the foundation the other safeguards are chosen from.
+    remediation: Use PrivTrace's data-flow map as the inventory and document risks per store.
+    tags: [phi, governance]
+
+  - id: HIPAA-BAA-01
+    title: Business associate agreements with vendors
+    reference: "45 CFR 164.308(b)(1) and 164.314(a) (business associate contracts)"
+    reference_verified: false
+    source_url: https://www.ecfr.gov/current/title-45/subtitle-A/subchapter-C/part-164/subpart-C
+    severity: high
+    check_type: manual
+    question: Is there a signed BAA with every vendor (cloud, AI, logging, email) that can access ePHI?
+    why_it_matters: Sharing ePHI with a vendor without a BAA is an impermissible disclosure.
+    remediation: List vendors from the data-flow map and confirm a BAA for each.
+    tags: [phi, third-party]

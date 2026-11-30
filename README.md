@@ -1,10 +1,30 @@
 # PrivTrace
 
+[![Scanned by PrivTrace: score 100](https://img.shields.io/badge/Scanned%20by%20PrivTrace-score%20100%2F100-b8f74a)](.github/workflows/privtrace-self.yml)
+
 **Multi-framework compliance scanner for codebases.** PrivTrace scans your code against the compliance packs you pick (India's DPDP Act 2023, IT Act/SPDI Rules, CERT-In Directions, a GDPR subset, an OWASP-style security baseline), traces where personal data flows (DB, logs, LLM prompts, vector stores, caches, third-party APIs), and produces a scored report with file:line evidence and concrete fixes.
 
 **Live app:** [privtrace-836138728232.asia-south1.run.app](https://privtrace-836138728232.asia-south1.run.app) · **CI demo:** [acme-chatbot-demo](https://github.com/dhwani1608/acme-chatbot-demo) (a PR blocked by the gate, with fix prompts)
 
 > PrivTrace findings are engineering evidence, **not legal advice**. Rule results are "passed / failed / needs review", never a legal verdict.
+
+## New in v3
+
+- **16 compliance packs, 166 rules**: DPDP (phased dates), RBI payment storage + Digital Lending 2025,
+  SEBI CSCRF, IRDAI, India AI governance, EU AI Act, OWASP LLM 2025 + Agentic 2026, PCI DSS 4.0.1,
+  HIPAA, CCPA. Sector profiles in the UI and in `privtrace init --profile`.
+- **Autopilot**: fixes findings in a sandbox, keeps only patches that re-scan clean, opens a PR
+  (never merges). `privtrace autopilot`. See `docs/AUTOPILOT.md`.
+- **Erasure Proof Certificates**: `privtrace verify --certificate`, signed with Cloud KMS, verifiable at `/verify/<id>`.
+- **Breach Blast Radius**, Rule 7 breach-notice drafts and a privacy-notice generator, in English,
+  Hindi and Gujarati.
+- **Ask PrivTrace**: grounded Q&A over a scan; **readiness countdown** to each obligation's date.
+- **MCP server** for AI coding tools: `privtrace mcp` (`docs/MCP.md`).
+- **Vertex AI in asia-south1** with per-task models, a token-level cost meter, and an eval harness
+  (`evals/RESULTS.md`, `docs/UNIT_ECONOMICS.md`).
+- **Scale-out on Google Cloud**: Cloud Run Jobs via Pub/Sub, BigQuery metrics (`docs/ARCHITECTURE.md`).
+
+Plan, decisions and open items: `PLAN-v3.md`. Demo: `docs/DEMO_AUTOPILOT.md`.
 
 ## Quickstart
 

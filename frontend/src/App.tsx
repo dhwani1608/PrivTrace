@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
+import Admin from "./components/Admin";
+import FeedbackTab from "./components/FeedbackTab";
+import { ChangelogPage, Landing, StateOfDpdpPage, StatsPage, TractionTab } from "./components/Public";
+import { SuggestionBox } from "./components/Validation";
 import CiHistory from "./components/CiHistory";
 import Report from "./components/Report";
 import { ChecklistStep, ConnectStep, PacksStep, ProgressStep, type Source } from "./components/Steps";
@@ -41,7 +45,20 @@ export default function App() {
   const [aiAvailable, setAiAvailable] = useState(false);
   const [apiUp, setApiUp] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
-  const [page, setPage] = useState<"scan" | "ci">("scan");
+  type Page = "home" | "scan" | "ci" | "admin" | "stats" | "changelog" | "state";
+  const [page, setPageState] = useState<Page>(() => {
+    const path = window.location.pathname.replace(/\/$/, "");
+    if (window.location.hash === "#admin") return "admin";
+    return ({ "/stats": "stats", "/changelog": "changelog", "/state-of-dpdp": "state" } as Record<string, Page>)[path]
+      ?? (window.location.hash.startsWith("#share=") ? "scan" : "home");
+  });
+  const PATHS: Record<Page, string> = { home: "/", scan: "/", ci: "/", admin: "/", stats: "/stats", changelog: "/changelog", state: "/state-of-dpdp" };
+  const setPage = (p: Page) => {
+    setPageState(p);
+    if (window.location.pathname !== PATHS[p]) window.history.pushState(null, "", PATHS[p]);
+    api.hit(p === "scan" ? "/scan" : PATHS[p]);
+  };
+  useEffect(() => { api.hit(window.location.pathname.replace(/\/$/, "") || "/"); }, []);
 
   useEffect(() => {
     api.health()
@@ -50,6 +67,27 @@ export default function App() {
   }, []);
 
   useEffect(() => { window.scrollTo({ top: 0, behavior: "smooth" }); }, [step]);
+
+  // Read-only shared report: /#share=<token>
+  const [shared, setShared] = useState<ScanResult | null>(null);
+  useEffect(() => {
+    const m = window.location.hash.match(/^#share=([\w-]+)$/);
+    if (m) api.shared(m[1]).then(setShared).catch((e) => setError((e as Error).message));
+  }, []);
+
+  const freeScan = async (url: string) => {
+    const src: Source = { kind: "github", url };
+    const defaultPacks = ["dpdp-2023", "security-baseline", "owasp-llm-2025"];
+    setSource(src); setPacks(defaultPacks); setAnswers({}); setError(null); setPage("scan");
+    try {
+      const st = await api.startScan({ packs: defaultPacks, answers: {}, useAi: aiAvailable, githubUrl: url });
+      setScanId(st.scan_id);
+      setStep("progress");
+    } catch (e) {
+      setStep("connect");
+      setError((e as Error).message);
+    }
+  };
 
   const start = async (ans: Record<string, Answer>, useAi: boolean) => {
     if (!source) return;
@@ -103,9 +141,9 @@ export default function App() {
 
       <header className="sticky top-0 z-40 px-4 pt-4">
         <nav className="mx-auto flex max-w-6xl items-center justify-between gap-3 rounded-full border border-white/[.08] bg-ink-900/70 py-2 pl-4 pr-2 shadow-lift backdrop-blur-xl">
-          <button onClick={reset} className="shrink-0 rounded-full" aria-label="PrivTrace home — start a new scan"><Logo /></button>
+          <button onClick={() => { reset(); setPage("home"); }} className="shrink-0 rounded-full" aria-label="PrivTrace home — start a new scan"><Logo /></button>
 
-          <ol className="hidden items-center gap-1 md:flex" aria-label="Scan steps">
+          {page === "scan" && <ol className="hidden items-center gap-1 md:flex" aria-label="Scan steps">
             {STEPS.map(([k, label], i) => {
               const state = i < idx ? "done" : i === idx ? "active" : "todo";
               return (
@@ -119,14 +157,18 @@ export default function App() {
                 </li>
               );
             })}
-          </ol>
+          </ol>}
 
           <div className="flex shrink-0 items-center gap-2">
             <button onClick={() => setPage(page === "ci" ? "scan" : "ci")} aria-pressed={page === "ci"}
               className={`rounded-full px-3 py-1.5 text-xs font-medium ring-1 transition ${page === "ci" ? "bg-violet-500/20 text-violet-100 ring-violet-400/40" : "text-zinc-300 ring-white/10 hover:bg-white/[.06]"}`}>
               CI history
             </button>
-            <span className="md:hidden rounded-full bg-white/[.06] px-3 py-1 font-mono text-[11px] text-zinc-300">{idx + 1}/{STEPS.length} · {STEPS[idx][1]}</span>
+            <button onClick={() => setPage(page === "admin" ? "scan" : "admin")} aria-pressed={page === "admin"}
+              className={`hidden rounded-full px-3 py-1.5 text-xs font-medium ring-1 transition sm:inline-flex ${page === "admin" ? "bg-violet-500/20 text-violet-100 ring-violet-400/40" : "text-zinc-300 ring-white/10 hover:bg-white/[.06]"}`}>
+              Admin
+            </button>
+            {page === "scan" ? <span className="md:hidden rounded-full bg-white/[.06] px-3 py-1 font-mono text-[11px] text-zinc-300">{idx + 1}/{STEPS.length} · {STEPS[idx][1]}</span> : <button className="btn-primary !px-4 !py-1.5 text-xs" onClick={() => { reset(); setPage("scan"); }}>Scan a repo</button>}
             <span className={`hidden items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium sm:inline-flex ${aiAvailable ? "bg-violet-500/15 text-violet-200 ring-1 ring-violet-400/30" : "bg-white/[.04] text-zinc-400 ring-1 ring-white/10"}`}>
               <span className="relative flex h-2 w-2">
                 {apiUp && <span className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-60 ${aiAvailable ? "bg-violet-400" : "bg-lime"}`} />}
@@ -147,7 +189,11 @@ export default function App() {
           </div>
         )}
 
-        {page === "ci" ? <CiHistory onBack={() => setPage("scan")} /> : (
+        {page === "home" && !shared ? <Landing onScan={freeScan} onStart={() => { reset(); setPage("scan"); }} /> :
+         page === "stats" ? <StatsPage /> : page === "changelog" ? <ChangelogPage /> : page === "state" ? <StateOfDpdpPage /> :
+         shared ? <Report result={shared} readOnly canRescan={false} onRescan={() => undefined} onUploadFixed={() => undefined}
+            onNew={() => { setShared(null); window.location.hash = ""; }} /> :
+         page === "admin" ? <Admin onBack={() => setPage("scan")} extraTabs={{ feedback: (t) => <FeedbackTab token={t} />, traction: (t) => <TractionTab token={t} /> }} /> : page === "ci" ? <CiHistory onBack={() => setPage("scan")} /> : (
         <div key={step} className="animate-fade-up">
           {step === "connect" && (
             <ConnectStep initial={source}
@@ -172,6 +218,14 @@ export default function App() {
       <footer className="relative z-10 border-t border-white/[.05] px-4 py-8">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 text-xs text-zinc-500">
           <span className="font-mono">© PrivTrace · DPDP · IT Act · CERT-In · GDPR</span>
+          <span className="flex flex-wrap gap-3">
+            <button className="hover:text-zinc-300" onClick={() => setPage("home")}>Home</button>
+            <button className="hover:text-zinc-300" onClick={() => setPage("stats")}>Stats</button>
+            <button className="hover:text-zinc-300" onClick={() => setPage("changelog")}>Changelog</button>
+            <button className="hover:text-zinc-300" onClick={() => setPage("state")}>State of DPDP</button>
+            <span title="No cookies, no third-party trackers. We count page views per day.">No trackers</span>
+          </span>
+          <SuggestionBox />
           <span>Findings are engineering evidence, not legal advice.</span>
         </div>
       </footer>

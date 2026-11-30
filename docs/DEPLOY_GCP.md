@@ -2,6 +2,41 @@
 
 **Live deployment:** <https://privtrace-836138728232.asia-south1.run.app> (Cloud Run, `asia-south1`: one service serving the UI and the API).
 
+## 0. Quick path: deploy, then smoke test
+
+```bash
+PROJECT=privtrace REGION=asia-south1 scripts/deploy_cloudrun.sh      # Cloud Build + services replace
+scripts/smoke_test.sh https://privtrace-836138728232.asia-south1.run.app
+```
+
+`deploy/cloudrun-service.yaml` holds the service spec: HTTP startup and liveness probes on `/healthz`,
+`minScale=1` during judging (set `MIN_INSTANCES=0` afterwards to save cost), 2 vCPU / 2 GiB, startup
+CPU boost, concurrency 20, and secrets from Secret Manager (`gemini-api-key`, `privtrace-ci-token`).
+
+`scripts/smoke_test.sh <url> [public-github-url]` checks:
+1. liveness (`/healthz`, falling back to `/live` because Cloud Run's front end reserves some public
+   paths ending in "z")
+2. readiness (`/ready`: database, packs, last AI error)
+3. the UI at `/`
+4. a scan of a ZIP of `demo-app/`, or of the GitHub repo you pass (AI off)
+5. polling until the scan is done
+6. `report.json`, including the disclaimer
+
+It exits non-zero on the first failure.
+
+### Uptime check + alert (Cloud Monitoring)
+
+```bash
+gcloud monitoring uptime create privtrace-ready --resource-type=uptime-url   --resource-labels=host=privtrace-836138728232.asia-south1.run.app,project_id=$PROJECT   --path=/ready --period=5 --timeout=10 --regions=asia-pacific,europe,usa-virginia
+```
+
+Then go to Monitoring → Alerting and create a policy on that uptime check (failed checks ≥ 2 regions,
+2 minutes) that notifies the team email. If the service is down, look at the Cloud Run **request**
+log first: platform errors such as `billing is disabled` appear there, not in the app log (see
+`docs/INCIDENTS.md`).
+
+## Full target layout
+
 Full target layout for a production setup:
 
 ```
@@ -86,3 +121,23 @@ The API then creates the `ScanRecord` and starts an execution with `SCAN_ID` ove
 - No customer code is persisted: workspaces are temp dirs inside the container and deleted after each scan; Cloud Run's in-memory filesystem disappears with the instance.
 - Logs: the API installs a redacting log filter; set a Cloud Logging bucket in an India region with ≥ 180-day retention if you are subject to CERT-In.
 - Gemini: only redacted ≤ 40-line snippets are sent (see `ai/gateway.py`); review the vendor's data-use terms and region.
+
+## 8. Cloud KMS for Erasure Proof Certificates
+
+```bash
+gcloud services enable cloudkms.googleapis.com
+gcloud kms keyrings create privtrace --location asia-south1
+gcloud kms keys create erasure-certs --keyring privtrace --location asia-south1 \
+  --purpose asymmetric-signing --default-algorithm ec-sign-p256-sha256 --protection-level hsm
+SA=$(gcloud run services describe privtrace --region asia-south1 --format 'value(spec.template.spec.serviceAccountName)')
+gcloud kms keys add-iam-policy-binding erasure-certs --keyring privtrace --location asia-south1 \
+  --member serviceAccount:$SA --role roles/cloudkms.signerVerifier
+gcloud run services update privtrace --region asia-south1 --update-env-vars \
+  PRIVTRACE_KMS_KEY_VERSION=projects/$PROJECT/locations/asia-south1/keyRings/privtrace/cryptoKeys/erasure-certs/cryptoKeyVersions/1,PRIVTRACE_PUBLIC_URL=https://privtrace-836138728232.asia-south1.run.app
+```
+
+Certificates signed by that key are trusted by `/api/certificates` and shown as **valid · trusted**
+at `/verify/<cert-id>`. Without `PRIVTRACE_KMS_KEY_VERSION`, a local P-256 key
+(`PRIVTRACE_SIGNING_KEY_FILE`) is used and certificates are labelled "development key".
+`privtrace verify --certificate cert.json` signs with whichever key is configured where it runs. To
+sign with KMS from a laptop, use `gcloud auth application-default login` and the same env var.

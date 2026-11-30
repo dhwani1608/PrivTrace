@@ -145,6 +145,9 @@ def test_snippet_window(tmp_path):
     assert redact(snip) == snip
 
 
-def test_gateway_disabled_without_config():
+def test_gateway_disabled_without_config(monkeypatch):
+    monkeypatch.setenv("AI_BACKEND", "gemini_api")
+    assert gateway_from_settings(Settings(GEMINI_API_KEY="x", GEMINI_MODEL="m", PRIVTRACE_AI_ENABLED=False)) is None
     assert gateway_from_settings(Settings(GEMINI_API_KEY=None, GEMINI_MODEL=None)) is None
-    assert gateway_from_settings(Settings(GEMINI_API_KEY="x", GEMINI_MODEL=None)) is None
+    # v3: the model comes from config/models.yaml, so a key alone enables the Gemini API backend
+    assert gateway_from_settings(Settings(GEMINI_API_KEY="x", GEMINI_MODEL=None)) is not None

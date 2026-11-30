@@ -230,7 +230,9 @@ def test_check_fail_and_pass(tmp_path, name, bad, bad_status, good):
 
 
 def test_every_registered_check_has_a_case():
-    assert registered_checks() == {c[0] for c in CASES}
+    from tests.test_packs_v3 import V3_CHECKS
+
+    assert registered_checks() == {c[0] for c in CASES} | V3_CHECKS
 
 
 def test_heuristic_checks_never_fail(tmp_path):
@@ -283,7 +285,7 @@ def test_all_shipped_packs_valid_and_referenced():
     packs = load_packs()
     assert {"dpdp-2023", "security-baseline"} <= set(packs)
     for p in packs.values():
-        assert 8 <= len(p.rules) <= 15, p.id
+        assert 8 <= len(p.rules) <= 20, p.id
         assert any(r.check_type == CheckType.manual for r in p.rules), p.id
         for r in p.rules:
             assert r.reference and str(r.source_url).startswith("https://")

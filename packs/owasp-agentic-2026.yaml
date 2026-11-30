@@ -1,0 +1,157 @@
+# OWASP Top 10 for Agentic Applications (2026 edition, published 9 Dec 2025) + MCP configuration checks.
+# Entry ids/names checked against https://genai.owasp.org/top-10-for-agentic-applications-2026/.
+id: owasp-agentic-2026
+name: OWASP Top 10 for Agentic Applications (2026) + MCP security
+short_name: OWASP Agentic
+jurisdiction: Global
+version: "2026 (Dec 2025)"
+source_url: https://genai.owasp.org/top-10-for-agentic-applications-2026/
+description: >
+  Risks of autonomous agents and the tools/MCP servers they use: tool misuse, privilege abuse,
+  unexpected code execution, memory poisoning, and missing human oversight on destructive actions.
+status: standard
+effective_date: 2025-12-09
+applies_to: [ai-saas, agents]
+
+rules:
+  - id: ASI02-TOOL-01
+    title: Agent tools with destructive capabilities and no allowlist or confirmation
+    reference: "OWASP Top 10 for Agentic Applications 2026, ASI02 Tool Misuse and Exploitation"
+    reference_verified: true
+    source_url: https://genai.owasp.org/top-10-for-agentic-applications-2026/
+    severity: critical
+    check_type: automated
+    detector: config_findings
+    detector_params:
+      kinds: [llm_tool_dangerous]
+      applies_if: agent
+      ok: "No agent tool runs shell, SQL or deletions without a gate."
+      bad: "{n} agent tool(s) can run shell commands, SQL or delete data without an allowlist or confirmation."
+    why_it_matters: Agents follow instructions from content they read. A tool that can delete or execute will eventually be steered into doing so.
+    remediation: Apply least agency. Scope each tool to one operation, allowlist arguments, require human approval for destructive actions.
+    tags: [agents, tools]
+
+  - id: ASI03-PRIV-01
+    title: MCP servers configured with broad filesystem, shell or unrestricted tool access
+    reference: "OWASP Top 10 for Agentic Applications 2026, ASI03 Identity and Privilege Abuse; ASI05 Unexpected Code Execution (RCE)"
+    reference_verified: true
+    source_url: https://genai.owasp.org/top-10-for-agentic-applications-2026/
+    severity: high
+    check_type: automated
+    detector: config_findings
+    detector_params:
+      kinds: [mcp_broad_access]
+      include_tests: true
+      applies_if: mcp
+      ok: "MCP servers are scoped (no broad filesystem roots, shell servers or all-tools access)."
+      bad: "{n} MCP server(s) get broad filesystem, shell or unrestricted access, or carry hardcoded credentials."
+    why_it_matters: An MCP server runs with the developer's or service's privileges. A filesystem server rooted at / or ~ or a shell server gives any injected instruction the same reach.
+    remediation: Root filesystem servers at the project directory, remove shell servers or require confirmation, and pass credentials from the environment.
+    tags: [agents, mcp]
+
+  - id: ASI05-RCE-01
+    title: Model output executed as code, shell, SQL or HTML
+    reference: "OWASP Top 10 for Agentic Applications 2026, ASI05 Unexpected Code Execution (RCE)"
+    reference_verified: true
+    source_url: https://genai.owasp.org/top-10-for-agentic-applications-2026/
+    severity: critical
+    check_type: automated
+    detector: config_findings
+    detector_params:
+      kinds: [llm_output_unsafe_sink]
+      applies_if: llm
+      ok: "Model output is not executed."
+      bad: "{n} place(s) execute or interpolate model output (eval/exec/shell/SQL/HTML)."
+    why_it_matters: Agents that execute generated code or commands turn a prompt injection into remote code execution.
+    remediation: Run generated code only in an isolated sandbox with no credentials; never eval model output in the app process.
+    tags: [agents, rce]
+
+  - id: ASI06-MEM-01
+    title: Agent memory keeps personal data with no expiry
+    reference: "OWASP Top 10 for Agentic Applications 2026, ASI06 Memory & Context Poisoning"
+    reference_verified: true
+    source_url: https://genai.owasp.org/top-10-for-agentic-applications-2026/
+    severity: medium
+    check_type: automated
+    detector: config_findings
+    detector_params:
+      kinds: [agent_memory_no_ttl]
+      status: needs_review
+      applies_if: agent
+      ok: "No persistent agent memory without a TTL found."
+      bad: "{n} persistent agent memory store(s) have no TTL: conversations (and personal data in them) are kept forever."
+    why_it_matters: Long-lived agent memory accumulates personal data and poisoned context that later sessions trust.
+    remediation: Set a TTL on chat/memory history, scope it per user, and exclude identifiers from what is remembered.
+    tags: [agents, memory, retention]
+
+  - id: ASI06-MEM-02
+    title: Cached personal data with no TTL (agent state, sessions)
+    reference: "OWASP Top 10 for Agentic Applications 2026, ASI06 Memory & Context Poisoning"
+    reference_verified: true
+    source_url: https://genai.owasp.org/top-10-for-agentic-applications-2026/
+    severity: medium
+    check_type: automated
+    detector: cache_pii_without_ttl
+    why_it_matters: Caches often back agent memory and sessions; without expiry personal data and injected context persist.
+    remediation: Set an expiry (ex=/setex) on every cache write that holds user data.
+    tags: [agents, memory, retention]
+
+  - id: ASI09-HITL-01
+    title: Human oversight / escalation path for agent actions
+    reference: "OWASP Top 10 for Agentic Applications 2026, ASI09 Human-Agent Trust Exploitation; ASI08 Cascading Failures"
+    reference_verified: true
+    source_url: https://genai.owasp.org/top-10-for-agentic-applications-2026/
+    severity: medium
+    check_type: hybrid
+    detector: mechanism_present
+    detector_params: {kinds: [human_oversight, llm_tool_gated], label: "a human approval / escalation path", applies_if: agent}
+    question: Do high-impact agent actions (payments, deletions, outbound messages) require a human approval step, and can users reach a human?
+    why_it_matters: Users over-trust agents; a human checkpoint on consequential actions limits the blast radius of a hijacked goal.
+    remediation: Add an approval queue for destructive or financial actions and a handoff-to-human path in the UI.
+    tags: [agents, oversight]
+
+  - id: ASI04-SUP-01
+    title: Agent framework and SDK dependencies unpinned
+    reference: "OWASP Top 10 for Agentic Applications 2026, ASI04 Agentic Supply Chain Vulnerabilities"
+    reference_verified: true
+    source_url: https://genai.owasp.org/top-10-for-agentic-applications-2026/
+    severity: medium
+    check_type: automated
+    detector: config_findings
+    detector_params:
+      kinds: [ai_sdk_unpinned]
+      status: needs_review
+      ok: "Agent/AI dependencies are pinned (or none were found)."
+      bad: "{n} agent/AI dependency(ies) are not pinned to an exact version."
+    why_it_matters: Agent frameworks, tool plugins and MCP servers change fast; an unpinned dependency changes what your agent can do.
+    remediation: Pin exact versions, pin MCP server packages (npx pkg@x.y.z), and review updates.
+    tags: [agents, supply-chain]
+
+  - id: ASI01-GOAL-01
+    title: Untrusted content can rewrite the agent's instructions
+    reference: "OWASP Top 10 for Agentic Applications 2026, ASI01 Agent Goal Hijack"
+    reference_verified: true
+    source_url: https://genai.owasp.org/top-10-for-agentic-applications-2026/
+    severity: high
+    check_type: automated
+    detector: config_findings
+    detector_params:
+      kinds: [prompt_injection_risk]
+      applies_if: llm
+      ok: "Agent instructions are static."
+      bad: "{n} call(s) put untrusted input into the agent's system instructions."
+    why_it_matters: Goal hijack starts with untrusted text (emails, documents, tool output) gaining instruction privilege.
+    remediation: Keep system instructions constant; pass retrieved content as clearly delimited data; re-check intent before tool calls.
+    tags: [agents, injection]
+
+  - id: ASI03-ID-01
+    title: Agents act with scoped, per-user credentials
+    reference: "OWASP Top 10 for Agentic Applications 2026, ASI03 Identity and Privilege Abuse"
+    reference_verified: true
+    source_url: https://genai.owasp.org/top-10-for-agentic-applications-2026/
+    severity: high
+    check_type: manual
+    question: Do agents call tools and APIs with credentials scoped to the requesting user (not a shared admin/service key), with short lifetimes?
+    why_it_matters: A shared high-privilege key lets any user, through the agent, act as every user.
+    remediation: Issue per-user, least-privilege, short-lived tokens to tool calls; log which user each agent action was for.
+    tags: [agents, identity]

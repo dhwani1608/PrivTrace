@@ -1,0 +1,12 @@
+packs: [owasp-llm-2025, owasp-agentic-2026]
+expect_failed:
+  - LLM06-AGY-01   # run_command tool: shell=True, no allowlist
+  - ASI02-TOOL-01
+  - LLM05-OUT-01   # eval(resp.text)
+  - ASI05-RCE-01
+  - ASI03-PRIV-01  # MCP filesystem at "/" and a shell server
+expect_not_failed:
+  - LLM01-INJ-01   # static system prompt
+  - ASI01-GOAL-01
+  - LLM10-CON-01   # max_output_tokens set
+  - LLM07-SYS-01

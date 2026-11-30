@@ -2,16 +2,25 @@
 #
 # Every reference below is reference_verified: false until checked against the
 # official text by a human. See docs/LEGAL_REVIEW_TODO.md.
+#
+# Phased commencement (PIB, 17 Nov 2025: Rules notified 14 Nov 2025 with an 18-month phase-in;
+# gazette text as quoted by secondary sources: Rules 1, 2, 17-21 on publication; Rule 4 one year
+# after publication; Rules 3, 5-16, 22, 23 eighteen months after). Dates below count from the
+# 13 Nov 2025 gazette date (the earlier of the two reported dates, so deadlines are never late).
 id: dpdp-2023
 name: Digital Personal Data Protection Act, 2023 + DPDP Rules, 2025
 short_name: DPDP
 jurisdiction: IN
-version: "2025-11"
+version: "2025-11 (Rules notified 14 Nov 2025)"
 source_url: https://www.meity.gov.in/data-protection-framework
 description: >
   India's personal data protection law for Data Fiduciaries: notice and consent,
   purpose and storage limitation, security safeguards, breach intimation, erasure,
   children's data and processor obligations.
+
+status: upcoming
+effective_date: 2027-05-13
+applies_to: [all]
 
 rules:
   - id: DPDP-SEC-01
@@ -228,3 +237,65 @@ rules:
     why_it_matters: The Central Government may restrict transfers to notified countries; cloud and AI APIs often process data abroad.
     remediation: Record the processing region of each vendor and prefer India regions where available.
     tags: [cross-border, third-party]
+
+  - id: DPDP-BRE-02
+    title: Breach-notification readiness in code (detect, record, notify)
+    reference: "DPDP Act 2023, s.8(6); DPDP Rules 2025, Rule 7 (intimation of personal data breach to each affected Data Principal and to the Board)"
+    reference_verified: false
+    source_url: https://static.pib.gov.in/WriteReadData/specificdocs/documents/2025/nov/doc20251117695301.pdf
+    severity: high
+    check_type: hybrid
+    detector: mechanism_present
+    detector_params: {kinds: [breach_process, audit_logging], label: "a breach-notification / incident-response path", applies_if: pii_store}
+    question: Can you, within hours, list which users were affected by a breach and send each of them a plain-language notice (what happened, likely impact, what you are doing, a contact), and report it to the Data Protection Board within the prescribed time?
+    why_it_matters: >
+      Rule 7 requires notifying every affected Data Principal without delay and the Board, with a
+      detailed report later. That is only possible if you can query who was affected and have the
+      notice templates and contact path ready before the breach.
+    remediation: >
+      Add an incident module: a breach record (what, when, which stores), a query that lists affected
+      users from the data-flow map, notice templates in the user's language, and a Board-report
+      checklist. PrivTrace's Blast Radius simulator drafts the notices.
+    tags: [breach, incident]
+    effective_date: 2027-05-13
+
+  - id: DPDP-CON-02
+    title: Consent withdrawal as easy as giving consent
+    reference: "DPDP Act 2023, s.6(4) (withdraw consent with comparable ease); DPDP Rules 2025, Rule 3"
+    reference_verified: false
+    source_url: https://static.pib.gov.in/WriteReadData/specificdocs/documents/2025/nov/doc20251117695301.pdf
+    severity: high
+    check_type: hybrid
+    detector: consent_withdrawal_parity
+    question: Can a user withdraw consent in the same place and with no more steps than it took to give it (e.g. one toggle in settings or one API call), and does withdrawal stop processing and trigger erasure?
+    why_it_matters: >
+      Consent that can be given in one click but withdrawn only by emailing support is not freely
+      withdrawable. Withdrawal must also stop downstream processing (analytics, AI, processors).
+    remediation: >
+      Expose a withdraw-consent endpoint/UI next to the consent capture, record the withdrawal with a
+      timestamp, stop processing for that purpose, and cascade to processors and erasure.
+    tags: [consent, rights]
+    effective_date: 2027-05-13
+    fix_prompt_hints:
+      - "Add POST /consent/withdraw beside the consent capture endpoint; it must stop processing for that purpose and enqueue erasure."
+
+  - id: DPDP-CM-01
+    title: Consent Manager integration readiness
+    reference: "DPDP Act 2023, s.6(7)-(9) (Consent Managers); DPDP Rules 2025, Rule 4 and First Schedule (registration and obligations of Consent Managers)"
+    reference_verified: false
+    source_url: https://static.pib.gov.in/WriteReadData/specificdocs/documents/2025/nov/doc20251117695301.pdf
+    severity: low
+    check_type: hybrid
+    detector: mechanism_present
+    detector_params: {kinds: [consent_manager_integration], label: "Consent Manager integration", missing_status: needs_review, applies_if: pii_store}
+    question: If users may give, review or withdraw consent through a registered Consent Manager, can your system accept consent artefacts from one and act on withdrawals it relays?
+    why_it_matters: >
+      The Consent Manager regime (Rule 4) applies first, a year after the Rules were published. Users
+      may manage consent through a Consent Manager platform, and your consent records must then be
+      interoperable with it.
+    remediation: >
+      Model consent as artefacts (who, purpose, data items, time, source) with a source field that can
+      be a Consent Manager, and expose an endpoint that accepts withdrawal notices from it.
+    tags: [consent, consent-manager]
+    effective_date: 2026-11-13
+    status: in_force

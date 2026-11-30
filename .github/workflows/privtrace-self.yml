@@ -1,0 +1,29 @@
+# Dogfooding: PrivTrace scans its own source on every PR and push to main (AI off, no network).
+name: privtrace-self-scan
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  self-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ./backend
+      - name: Scan PrivTrace with PrivTrace
+        env:
+          PRIVTRACE_AI_ENABLED: "false"
+        run: |
+          privtrace scan backend/privtrace --packs security,owasp-llm-2025,dpdp --no-ai --no-history \
+            --out self-scan.json --out self-scan.html --fail-under 90
+          python -c "import json; d=json.load(open('self-scan.json')); print(f\"## Scanned by PrivTrace: score {d['overall_score']:.0f}/100\")" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: privtrace-self-scan
+          path: self-scan.*

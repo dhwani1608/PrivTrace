@@ -1,0 +1,249 @@
+{
+  "$defs": {
+    "CheckType": {
+      "enum": [
+        "automated",
+        "manual",
+        "hybrid"
+      ],
+      "title": "CheckType",
+      "type": "string"
+    },
+    "PackRule": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "reference": {
+          "description": "Act + section/rule number. Never invented.",
+          "title": "Reference",
+          "type": "string"
+        },
+        "reference_verified": {
+          "default": false,
+          "title": "Reference Verified",
+          "type": "boolean"
+        },
+        "source_url": {
+          "format": "uri",
+          "maxLength": 2083,
+          "minLength": 1,
+          "title": "Source Url",
+          "type": "string"
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "check_type": {
+          "$ref": "#/$defs/CheckType"
+        },
+        "detector": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Name of a registered check function (automated/hybrid).",
+          "title": "Detector"
+        },
+        "detector_params": {
+          "additionalProperties": true,
+          "title": "Detector Params",
+          "type": "object"
+        },
+        "question": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Yes/no question for manual and hybrid rules.",
+          "title": "Question"
+        },
+        "why_it_matters": {
+          "title": "Why It Matters",
+          "type": "string"
+        },
+        "remediation": {
+          "title": "Remediation",
+          "type": "string"
+        },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        },
+        "effective_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "When this obligation applies. Drives the readiness timeline.",
+          "title": "Effective Date"
+        },
+        "applies_to": {
+          "description": "Sectors/entity types this rule is relevant to, e.g. [fintech, lender]. Empty = all.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Applies To",
+          "type": "array"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PackStatus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Override of the pack status for this rule (e.g. a binding rule in a voluntary pack)."
+        },
+        "fix_prompt_hints": {
+          "description": "Rule-specific guidance added to AI fix prompts, e.g. 'use argon2 or bcrypt'.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Fix Prompt Hints",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "reference",
+        "source_url",
+        "severity",
+        "check_type",
+        "why_it_matters",
+        "remediation"
+      ],
+      "title": "PackRule",
+      "type": "object"
+    },
+    "PackStatus": {
+      "description": "Legal force of a framework (or of one rule, when it differs from its pack).",
+      "enum": [
+        "in_force",
+        "upcoming",
+        "voluntary",
+        "standard"
+      ],
+      "title": "PackStatus",
+      "type": "string"
+    },
+    "Severity": {
+      "enum": [
+        "critical",
+        "high",
+        "medium",
+        "low"
+      ],
+      "title": "Severity",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "short_name": {
+      "title": "Short Name",
+      "type": "string"
+    },
+    "jurisdiction": {
+      "title": "Jurisdiction",
+      "type": "string"
+    },
+    "version": {
+      "title": "Version",
+      "type": "string"
+    },
+    "source_url": {
+      "format": "uri",
+      "maxLength": 2083,
+      "minLength": 1,
+      "title": "Source Url",
+      "type": "string"
+    },
+    "description": {
+      "default": "",
+      "title": "Description",
+      "type": "string"
+    },
+    "status": {
+      "$ref": "#/$defs/PackStatus",
+      "default": "in_force"
+    },
+    "effective_date": {
+      "anyOf": [
+        {
+          "format": "date",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "When the framework (first) took effect.",
+      "title": "Effective Date"
+    },
+    "applies_to": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Applies To",
+      "type": "array"
+    },
+    "rules": {
+      "items": {
+        "$ref": "#/$defs/PackRule"
+      },
+      "title": "Rules",
+      "type": "array"
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "short_name",
+    "jurisdiction",
+    "version",
+    "source_url",
+    "rules"
+  ],
+  "title": "PrivTrace compliance pack",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

@@ -1,0 +1,6 @@
+packs: [rbi-digital-lending]
+expect_failed:
+  - RBIDL-APP-01   # READ_CONTACTS, READ_SMS, READ_CALL_LOG
+  - RBIDL-DATA-01  # Cloud SQL in us-central1
+expect_review:
+  - RBIDL-APP-02   # CAMERA: one-time + consent needs review

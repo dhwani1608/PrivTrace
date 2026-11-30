@@ -1,0 +1,46 @@
+# Maximum statutory penalties used by the Breach Blast Radius simulator.
+# These are CEILINGS set by law, shown as "maximum statutory penalty, not a prediction".
+# `verified: true` = amount confirmed from an official government source on `retrieved_on`.
+dpdp-2023:
+  currency: INR
+  source: "Press Information Bureau, 'DPDP Rules, 2025 Notified' (17 Nov 2025), summarising the Schedule to the DPDP Act, 2023"
+  source_url: https://static.pib.gov.in/WriteReadData/specificdocs/documents/2025/nov/doc20251117695301.pdf
+  retrieved_on: 2026-11-29
+  items:
+    - id: security_safeguards
+      obligation: "Failure to take reasonable security safeguards to prevent a personal data breach"
+      reference: "DPDP Act 2023, s.8(5); Schedule"
+      max_amount: 2500000000      # ₹250 crore
+      verified: true
+      applies: always              # a breach of a store implies the safeguards question
+    - id: breach_notification
+      obligation: "Failure to notify the Data Protection Board and affected Data Principals of a personal data breach"
+      reference: "DPDP Act 2023, s.8(6); Schedule"
+      max_amount: 2000000000      # ₹200 crore
+      verified: true
+      applies: breach_process_gap  # only if the scan shows no breach-notification readiness
+    - id: children
+      obligation: "Violation of obligations relating to children's personal data"
+      reference: "DPDP Act 2023, s.9; Schedule"
+      max_amount: 2000000000      # ₹200 crore
+      verified: true
+      applies: children_data
+    - id: other
+      obligation: "Any other violation of the Act or Rules by a Data Fiduciary"
+      reference: "DPDP Act 2023; Schedule (residual)"
+      max_amount: 500000000       # ₹50 crore
+      verified: true
+      applies: other_failures      # other failed DPDP rules touching the store
+gdpr-subset:
+  currency: EUR
+  source: "GDPR Art. 83(4)-(5) administrative fines (to verify against EUR-Lex)"
+  source_url: https://eur-lex.europa.eu/eli/reg/2016/679/oj
+  retrieved_on: 2026-11-29
+  items:
+    - id: security
+      obligation: "Infringement of controller/processor obligations incl. security of processing (Art. 32) and breach notification (Art. 33-34)"
+      reference: "GDPR Art. 83(4): up to EUR 10 million or 2% of worldwide annual turnover, whichever is higher"
+      max_amount: 10000000
+      turnover_pct: 2
+      verified: false
+      applies: always

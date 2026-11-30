@@ -1,0 +1,52 @@
+# Gemini prices in USD per 1M tokens (text). Taken from Google's official pricing page; never from
+# memory. `verified: true` = figure read verbatim from the source on `retrieved_on`.
+# Unverified or missing prices are listed in PLAN-v3.md "Needs DV"; the AI Economics page shows
+# costs computed from them as "estimate".
+#
+# Vertex AI: cloud.google.com/vertex-ai/generative-ai/pricing could not be read on 2026-11-29
+# (empty response). Vertex costs are computed with the Gemini API prices below and flagged
+# `vertex_price_assumed`. Confirm before quoting Vertex costs on stage.
+source_url: https://aistudio.google.com/docs/pricing   # formerly ai.google.dev/gemini-api/docs/pricing
+retrieved_on: 2026-11-29
+currency: USD
+fx:
+  usd_inr: 93.3461
+  source: "FBIL reference rate for 19-Nov-2026 (via MSEI RBI/FBIL reference-rate archive)"
+  source_url: https://www.msei.in/markets/currency/historical-data/rbireferenceratearchives
+  retrieved_on: 2026-11-29
+
+models:
+  gemini-3.8-flash:
+    verified: true
+    prices:
+      - until: 2026-12-31
+        input: 0.75
+        output: 3.75          # includes thinking tokens
+        cached_input: 0.075
+        batch_input: 0.375
+        batch_output: 1.875
+      - from: 2027-01-01
+        input: 1.50
+        output: 7.50
+        cached_input: 0.15
+        batch_input: 0.75
+        batch_output: 3.75
+  gemini-3.5-flash-lite:
+    verified: true
+    prices:
+      - input: 0.30
+        output: 2.50
+        cached_input: 0.03
+        batch_input: 0.15
+        batch_output: 1.25
+  gemini-3.1-pro-preview:
+    verified: false           # from a summary of the page, not read verbatim; <=200k-token prompts
+    prices:
+      - input: 2.00
+        output: 12.00
+        cached_input: 0.20
+        batch_input: 1.00
+        batch_output: 6.00
+  gemini-3.5-flash:
+    verified: false           # not listed on the Gemini API pricing page on 2026-11-29 (Vertex only)
+    prices: []

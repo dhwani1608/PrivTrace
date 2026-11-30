@@ -1,0 +1,35 @@
+# Sector presets: picking one pre-selects packs in the UI and in `privtrace init --profile`.
+# The user can still add or remove packs. Pack ids must exist in packs/ (tested).
+profiles:
+  - id: ai-saas-india
+    name: "🇮🇳 AI SaaS (India)"
+    description: B2B/B2C AI product built in India, processing Indian users' data with LLMs.
+    packs: [dpdp-2023, it-act-spdi, certin-2022, owasp-llm-2025, owasp-agentic-2026, india-ai-governance, security-baseline]
+  - id: fintech-lender
+    name: Fintech lender
+    description: Digital lending app or LSP partnered with a bank/NBFC.
+    packs: [dpdp-2023, rbi-digital-lending, rbi-payment-storage, it-act-spdi, certin-2022, security-baseline]
+  - id: payments
+    name: Payments
+    description: Payment aggregator, gateway, wallet or merchant handling card/UPI data.
+    packs: [dpdp-2023, rbi-payment-storage, pci-dss-4, certin-2022, security-baseline]
+  - id: sebi-broker
+    name: SEBI broker / advisor
+    description: Stock broker, investment adviser or other SEBI regulated entity.
+    packs: [dpdp-2023, sebi-cscrf, certin-2022, security-baseline]
+  - id: insurtech
+    name: Insurtech
+    description: Insurer, broker or insurance web aggregator.
+    packs: [dpdp-2023, irdai-cyber, certin-2022, security-baseline]
+  - id: healthtech
+    name: Healthtech
+    description: Health app or platform processing patient data (India first; HIPAA if selling to the US).
+    packs: [dpdp-2023, it-act-spdi, certin-2022, hipaa-security, security-baseline]
+  - id: selling-to-eu
+    name: Selling to EU
+    description: Product with users or customers in the European Union.
+    packs: [gdpr-subset, eu-ai-act, owasp-llm-2025, security-baseline]
+  - id: selling-to-us
+    name: Selling to US
+    description: Product with US consumers (California privacy law; HIPAA if health data).
+    packs: [ccpa-cpra, owasp-llm-2025, security-baseline]

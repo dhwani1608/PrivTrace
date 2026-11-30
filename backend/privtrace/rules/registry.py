@@ -41,6 +41,7 @@ def _ensure_loaded() -> None:
     """Import modules that register checks (no-op until checks exist)."""
     try:
         import privtrace.rules.checks  # noqa: F401
+        import privtrace.rules.checks_v3  # noqa: F401
     except ModuleNotFoundError as e:  # pragma: no cover - only during early phases
         if e.name != "privtrace.rules.checks":
             raise

@@ -1,0 +1,5 @@
+packs: [rbi-payment-storage]
+expect_failed:
+  - RBI-PSD-01     # eu-west-1 region, us-east-1 RDS host
+expect_review:
+  - RBI-PSD-02     # Stripe endpoint operated abroad

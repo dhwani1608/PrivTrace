@@ -1,0 +1,121 @@
+# California Consumer Privacy Act as amended by the CPRA, code-checkable subset.
+# Section numbers as commonly cited (Cal. Civ. Code 1798.x; CCPA Regulations, Cal. Code Regs.
+# tit. 11, §7025 for opt-out preference signals); verify before marking verified.
+id: ccpa-cpra
+name: CCPA / CPRA (California), code subset
+short_name: CCPA
+jurisdiction: US-CA
+version: "CCPA as amended by CPRA (operative 1 Jan 2023)"
+source_url: https://oag.ca.gov/privacy/ccpa
+description: >
+  Opt-out of sale/sharing (including honouring the Global Privacy Control signal), a "Do Not
+  Sell or Share" mechanism, and a deletion path that reaches every store.
+status: in_force
+effective_date: 2023-01-01
+applies_to: [selling-to-us]
+
+rules:
+  - id: CCPA-GPC-01
+    title: Global Privacy Control (Sec-GPC) honoured as an opt-out
+    reference: "CCPA Regulations, Cal. Code Regs. tit. 11, §7025 (opt-out preference signals); Cal. Civ. Code §1798.135"
+    reference_verified: false
+    source_url: https://cppa.ca.gov/regulations/
+    severity: high
+    check_type: automated
+    detector: mechanism_present
+    detector_params: {kinds: [gpc_honoured], label: "handling of the Sec-GPC header / navigator.globalPrivacyControl", missing_status: failed, applies_if: analytics}
+    why_it_matters: Businesses that sell or share personal information must treat a browser's GPC signal as a valid opt-out request.
+    remediation: Read the Sec-GPC request header (and navigator.globalPrivacyControl in the browser) and disable selling/sharing (ad and analytics trackers) for that user.
+    tags: [opt-out, tracking]
+    fix_prompt_hints:
+      - "In middleware: if request.headers.get('Sec-GPC') == '1', set an opt_out_sale_share flag on the session and skip ad/analytics calls."
+
+  - id: CCPA-DNS-01
+    title: Do Not Sell or Share My Personal Information mechanism
+    reference: "Cal. Civ. Code §1798.120 (right to opt out of sale or sharing) and §1798.135 (methods for submitting opt-out requests)"
+    reference_verified: false
+    source_url: https://oag.ca.gov/privacy/ccpa
+    severity: high
+    check_type: hybrid
+    detector: mechanism_present
+    detector_params: {kinds: [do_not_sell], label: "a Do Not Sell or Share opt-out", applies_if: analytics}
+    question: If you sell or share personal information (including cross-context behavioural advertising), is there a "Do Not Sell or Share" link and does opting out stop the data flow?
+    why_it_matters: Consumers have a right to opt out of sale and sharing; the link must actually stop the flows.
+    remediation: Add the link, store the preference, and gate ad/analytics calls on it.
+    tags: [opt-out]
+
+  - id: CCPA-DEL-01
+    title: Deletion reaches every store holding personal information
+    reference: "Cal. Civ. Code §1798.105 (right to delete)"
+    reference_verified: false
+    source_url: https://oag.ca.gov/privacy/ccpa
+    severity: high
+    check_type: automated
+    detector: erasure_covers_all_stores
+    why_it_matters: A deletion request must be honoured across your systems (and passed to service providers); a delete that skips the cache or vector store isn't a deletion.
+    remediation: Make the delete path cover DB, cache, vector store, files and logs, and notify processors.
+    tags: [erasure, rights]
+
+  - id: CCPA-SPI-01
+    title: Sensitive personal information sent to third parties
+    reference: "Cal. Civ. Code §1798.121 (right to limit use and disclosure of sensitive personal information)"
+    reference_verified: false
+    source_url: https://oag.ca.gov/privacy/ccpa
+    severity: medium
+    check_type: automated
+    detector: pii_to_third_party
+    detector_params: {hit_status: needs_review}
+    why_it_matters: Consumers can limit the use of sensitive personal information; every flow of it to third parties needs a purpose that survives that request.
+    remediation: Inventory flows of sensitive data and gate them on the "limit" preference.
+    tags: [sensitive, third-party]
+
+  - id: CCPA-NOT-01
+    title: Notice at collection and privacy policy
+    reference: "Cal. Civ. Code §1798.100 (notice at collection) and §1798.130"
+    reference_verified: false
+    source_url: https://oag.ca.gov/privacy/ccpa
+    severity: medium
+    check_type: hybrid
+    detector: mechanism_present
+    detector_params: {kinds: [privacy_policy_link], label: "a privacy policy / notice link"}
+    question: Do you give a notice at or before collection listing categories, purposes and retention, and link the privacy policy?
+    why_it_matters: Collection without notice is itself a violation.
+    remediation: Link the notice at every collection point (sign-up, forms).
+    tags: [notice]
+
+  - id: CCPA-RET-01
+    title: Retention period per category disclosed and enforced
+    reference: "Cal. Civ. Code §1798.100(a)(3) (retention disclosure; no longer than reasonably necessary)"
+    reference_verified: false
+    source_url: https://oag.ca.gov/privacy/ccpa
+    severity: medium
+    check_type: hybrid
+    detector: retention_mechanism_present
+    question: Is a retention period disclosed for each category of personal information, and is it enforced by a purge job?
+    why_it_matters: Keeping data indefinitely conflicts with the disclosure and data-minimisation duties.
+    remediation: Add a scheduled purge per table and document the periods.
+    tags: [retention]
+
+  - id: CCPA-SEC-01
+    title: Reasonable security for personal information
+    reference: "Cal. Civ. Code §1798.150 (private right of action for breaches caused by failure to maintain reasonable security) and §1798.100(e)"
+    reference_verified: false
+    source_url: https://oag.ca.gov/privacy/ccpa
+    severity: high
+    check_type: automated
+    detector: plaintext_passwords
+    why_it_matters: Breaches caused by unreasonable security expose you to statutory damages per consumer.
+    remediation: Hash passwords with argon2/bcrypt and remove plaintext credential storage.
+    tags: [security]
+
+  - id: CCPA-CON-01
+    title: Contracts with service providers and contractors
+    reference: "Cal. Civ. Code §1798.100(d) and §1798.140 (service provider / contractor contracts)"
+    reference_verified: false
+    source_url: https://oag.ca.gov/privacy/ccpa
+    severity: medium
+    check_type: manual
+    question: Do contracts with every service provider (including AI and analytics vendors) restrict their use of personal information as the statute requires?
+    why_it_matters: Without the required terms, a disclosure to a vendor may count as a sale or sharing.
+    remediation: Add CCPA service-provider terms to vendor DPAs.
+    tags: [third-party, contracts]
