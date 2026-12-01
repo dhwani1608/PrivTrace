@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "../api";
 import type { Answer, ChecklistItem, PackSummary, ScanStatus, SectorProfile } from "../types";
 import { ArrowChip, Icon, SeverityBadge, Spinner } from "./ui";
+import { CodeTracer, FactTicker, ProgressBar, useSmoothProgress, useTabTitle } from "./ScanTheater";
 
 export type Source = { kind: "github"; url: string } | { kind: "zip"; file: File };
 
@@ -463,24 +464,6 @@ const STAGES = [
   ["done", "Building report", "Scoring and assembling evidence"],
 ] as const;
 
-function Scanner() {
-  return (
-    <div aria-hidden="true" className="relative mx-auto h-56 w-56 sm:h-64 sm:w-64">
-      <div className="absolute inset-0 rounded-full border border-white/10" />
-      <div className="absolute inset-[16%] rounded-full border border-white/[.07]" />
-      <div className="absolute inset-[32%] rounded-full border border-white/[.05]" />
-      <div className="absolute inset-0 animate-spin-slow rounded-full [animation-duration:3s]"
-        style={{ background: "conic-gradient(from 0deg, transparent 0deg, rgba(167,139,250,0) 250deg, rgba(167,139,250,.45) 340deg, rgba(212,255,63,.9) 360deg)", maskImage: "radial-gradient(circle, black 69%, transparent 70%)", WebkitMaskImage: "radial-gradient(circle, black 69%, transparent 70%)" }} />
-      <div className="orb absolute inset-[36%] animate-float rounded-full" />
-      {[[18, 30], [70, 22], [78, 64], [28, 74], [52, 12]].map(([x, y], i) => (
-        <span key={i} className="absolute h-1.5 w-1.5 rounded-full bg-lime" style={{ left: `${x}%`, top: `${y}%` }}>
-          <span className="absolute inset-0 animate-pulse-ring rounded-full bg-lime" style={{ animationDelay: `${i * 0.35}s` }} />
-        </span>
-      ))}
-    </div>
-  );
-}
-
 export function ProgressStep({ scanId, onDone, onError }: {
   scanId: string;
   onDone: (s: ScanStatus) => void;
@@ -513,6 +496,9 @@ export function ProgressStep({ scanId, onDone, onError }: {
 
   const idx = STAGES.findIndex(([k]) => k === (st?.stage ?? "queued"));
   const visible = STAGES.filter(([k]) => k !== "explaining" || st?.stage === "explaining");
+  const progress = useSmoothProgress(st?.stage);
+  const stageLabel = STAGES[Math.max(idx, 0)][1];
+  useTabTitle(`${Math.round(progress)}% · ${stageLabel}`, st?.status === "done");
 
   return (
     <div className="glass relative overflow-hidden p-6 sm:p-10">
@@ -520,15 +506,20 @@ export function ProgressStep({ scanId, onDone, onError }: {
       <div className="absolute inset-x-0 top-0 h-px shimmer-line" aria-hidden="true" />
       <div className="relative grid items-center gap-10 md:grid-cols-[1fr_1.1fr]">
         <div className="text-center md:text-left">
-          <Scanner />
-          <div className="mt-8 md:pl-2">
+          <CodeTracer />
+          <div className="mt-6 md:pl-2">
             <span className="kicker">Step 04 · Scan {scanId}</span>
             <h2 className="mt-2 font-display text-4xl font-semibold tracking-tight text-white">Scanning<span className="animate-pulse">…</span></h2>
             <p className="mt-2 truncate font-mono text-xs text-zinc-400" title={st?.source_ref}>{st?.source_ref ?? "Preparing"}</p>
-            <p className="mt-4 font-mono text-3xl font-medium tabular-nums text-lime">{elapsed.toFixed(1)}<span className="text-base text-zinc-500">s</span></p>
+            <div className="mt-4 flex items-baseline justify-center gap-4 md:justify-start">
+              <p className="font-mono text-3xl font-medium tabular-nums text-lime">{elapsed.toFixed(1)}<span className="text-base text-zinc-500">s</span></p>
+              <p className="text-xs text-zinc-500">Most scans finish in under a minute. Keep this tab open; its title shows progress.</p>
+            </div>
+            <div className="mt-4"><ProgressBar value={progress} /></div>
           </div>
         </div>
 
+        <div className="space-y-5">
         <ol className="relative space-y-3" aria-live="polite">
           {visible.map(([k, label, hint], vi) => {
             const i = STAGES.findIndex(([x]) => x === k);
@@ -556,6 +547,8 @@ export function ProgressStep({ scanId, onDone, onError }: {
             );
           })}
         </ol>
+        <FactTicker />
+        </div>
       </div>
     </div>
   );
