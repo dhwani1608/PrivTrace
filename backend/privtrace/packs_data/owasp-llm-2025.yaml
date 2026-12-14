@@ -1,0 +1,252 @@
+# OWASP Top 10 for LLM Applications, 2025 edition (published 18 Nov 2024).
+# Entry ids and names checked against https://genai.owasp.org/llm-top-10/ (the page OWASP presents
+# as the current list). A 2026 web edition exists with renumbered entries; the 2026 id is in `tags`
+# so results can be mapped forward (see PLAN-v3.md Decisions).
+id: owasp-llm-2025
+name: OWASP Top 10 for LLM Applications (2025)
+short_name: OWASP LLM
+jurisdiction: Global
+version: "2025"
+source_url: https://genai.owasp.org/llm-top-10/
+description: >
+  Security risks specific to applications built on large language models: prompt injection,
+  sensitive data disclosure, supply chain, output handling, excessive agency, system prompt
+  leakage, vector store weaknesses and unbounded consumption. The most code-checkable pack.
+status: standard
+effective_date: 2024-11-18
+applies_to: [ai-saas, all]
+
+rules:
+  - id: LLM01-INJ-01
+    title: Untrusted input interpolated into the system prompt
+    reference: "OWASP Top 10 for LLM Applications 2025, LLM01:2025 Prompt Injection"
+    reference_verified: true
+    source_url: https://genai.owasp.org/llm-top-10/
+    severity: high
+    check_type: automated
+    detector: config_findings
+    detector_params:
+      kinds: [prompt_injection_risk]
+      applies_if: llm
+      ok: "System prompts are static; user input is not concatenated into them."
+      bad: "{n} LLM call(s) build the system prompt from function inputs (user-controlled text gets instruction privilege)."
+    why_it_matters: >
+      Text placed in the system prompt is treated as instructions. Interpolating a user's message,
+      a retrieved document or a profile field there lets that text override your rules.
+    remediation: >
+      Keep the system prompt constant. Put user input in a separate user turn, wrapped in clear
+      delimiters and labelled as data; validate and length-limit it.
+    tags: [ai, injection, "LLM01:2026"]
+    fix_prompt_hints:
+      - "Move every variable out of system_instruction / the system message into the user content, inside <user_input>...</user_input> delimiters."
+
+  - id: LLM02-PII-01
+    title: Personal data sent to an LLM without redaction
+    reference: "OWASP Top 10 for LLM Applications 2025, LLM02:2025 Sensitive Information Disclosure"
+    reference_verified: true
+    source_url: https://genai.owasp.org/llm-top-10/
+    severity: high
+    check_type: automated
+    detector: pii_to_llm_unredacted
+    why_it_matters: Prompts are processed and often logged by the provider; personal data there can be disclosed through logs, training or responses.
+    remediation: Redact or pseudonymise identifiers before building prompts and send only fields the task needs.
+    tags: [ai, privacy, "LLM02:2026"]
+
+  - id: LLM02-PII-02
+    title: Model output containing personal data written to logs
+    reference: "OWASP Top 10 for LLM Applications 2025, LLM02:2025 Sensitive Information Disclosure"
+    reference_verified: true
+    source_url: https://genai.owasp.org/llm-top-10/
+    severity: medium
+    check_type: automated
+    detector: pii_in_logs
+    why_it_matters: Prompts and responses are commonly logged for debugging; when they contain personal data the log becomes a disclosure channel.
+    remediation: Log request ids, token counts and latencies, not prompt or response text; add a redacting log filter.
+    tags: [ai, logging, "LLM02:2026"]
+
+  - id: LLM03-SUP-01
+    title: AI SDKs and model libraries not pinned to exact versions
+    reference: "OWASP Top 10 for LLM Applications 2025, LLM03:2025 Supply Chain"
+    reference_verified: true
+    source_url: https://genai.owasp.org/llm-top-10/
+    severity: medium
+    check_type: automated
+    detector: config_findings
+    detector_params:
+      kinds: [ai_sdk_unpinned]
+      status: needs_review
+      ok: "AI SDK dependencies are pinned (or none were found)."
+      bad: "{n} AI SDK / model library dependency(ies) use a version range instead of an exact pin."
+    why_it_matters: An unpinned SDK or model library can change behaviour or pull a compromised release on the next build.
+    remediation: Pin exact versions (==) or use a lock file with hashes, and update deliberately.
+    tags: [ai, supply-chain, "LLM04:2026"]
+
+  - id: LLM03-SUP-02
+    title: Models downloaded without a pinned revision or with remote code enabled
+    reference: "OWASP Top 10 for LLM Applications 2025, LLM03:2025 Supply Chain"
+    reference_verified: true
+    source_url: https://genai.owasp.org/llm-top-10/
+    severity: high
+    check_type: automated
+    detector: config_findings
+    detector_params:
+      kinds: [model_download_unpinned, trust_remote_code, unsafe_model_load]
+      ok: "No unpinned model downloads, remote-code execution or unsafe model loading found."
+      bad: "{n} model download(s)/load(s) are unpinned, run remote code or unpickle untrusted weights."
+    why_it_matters: >
+      from_pretrained() without a revision silently picks up new weights; trust_remote_code runs
+      Python from the model repository; torch.load without weights_only can execute code.
+    remediation: Pin revision= to a commit hash, avoid trust_remote_code, and load with weights_only=True or safetensors.
+    tags: [ai, supply-chain, "LLM04:2026"]
+
+  - id: LLM03-SUP-03
+    title: AI provider API keys hardcoded in the repository
+    reference: "OWASP Top 10 for LLM Applications 2025, LLM03:2025 Supply Chain; LLM10:2025 Unbounded Consumption"
+    reference_verified: true
+    source_url: https://genai.owasp.org/llm-top-10/
+    severity: critical
+    check_type: automated
+    detector: hardcoded_secrets
+    why_it_matters: A leaked AI API key lets anyone run up your bill and read anything the key can reach.
+    remediation: Revoke the key, load keys from Secret Manager / environment, and add secret scanning in CI.
+    tags: [ai, secrets]
+
+  - id: LLM05-OUT-01
+    title: Model output passed to eval, shell, SQL or HTML without sanitising
+    reference: "OWASP Top 10 for LLM Applications 2025, LLM05:2025 Improper Output Handling"
+    reference_verified: true
+    source_url: https://genai.owasp.org/llm-top-10/
+    severity: critical
+    check_type: automated
+    detector: config_findings
+    detector_params:
+      kinds: [llm_output_unsafe_sink]
+      applies_if: llm
+      ok: "Model output does not reach eval/exec, shell, SQL or raw HTML."
+      bad: "{n} place(s) pass model output to code execution, shell, SQL or raw HTML."
+    why_it_matters: Model output is attacker-influenced text. Executing it, building SQL from it or rendering it as HTML turns prompt injection into RCE, SQLi or XSS.
+    remediation: Parse output into a validated schema, use parameterised queries, escape HTML, and never eval/exec model text.
+    tags: [ai, injection, "LLM10:2026"]
+
+  - id: LLM06-AGY-01
+    title: LLM tools that run shell, SQL or file deletion without allowlists or confirmation
+    reference: "OWASP Top 10 for LLM Applications 2025, LLM06:2025 Excessive Agency"
+    reference_verified: true
+    source_url: https://genai.owasp.org/llm-top-10/
+    severity: critical
+    check_type: automated
+    detector: config_findings
+    detector_params:
+      kinds: [llm_tool_dangerous]
+      applies_if: agent
+      ok: "No LLM-callable tool runs shell commands, raw SQL or deletions without a gate."
+      bad: "{n} LLM-callable tool(s) can run shell commands, SQL or delete data with no allowlist or confirmation."
+    why_it_matters: A tool the model can call is callable by anyone who can influence the prompt. Destructive capabilities need narrow scope and a human or allowlist gate.
+    remediation: Narrow each tool to one operation, validate arguments against an allowlist, and require human confirmation for destructive actions.
+    tags: [ai, agents, "LLM03:2026"]
+
+  - id: LLM07-SYS-01
+    title: Secrets or credentials inside system prompts
+    reference: "OWASP Top 10 for LLM Applications 2025, LLM07:2025 System Prompt Leakage"
+    reference_verified: true
+    source_url: https://genai.owasp.org/llm-top-10/
+    severity: high
+    check_type: automated
+    detector: config_findings
+    detector_params:
+      kinds: [system_prompt_secret]
+      ok: "No credential-like text found in system prompts."
+      bad: "{n} system prompt(s) contain credential-like text (passwords, API keys, tokens)."
+    why_it_matters: System prompts leak; assume users can read them. Credentials there are exposed to every user.
+    remediation: Remove secrets from prompts; enforce access control in code, not in instructions to the model.
+    tags: [ai, secrets, "LLM08:2026"]
+
+  - id: LLM08-VEC-01
+    title: Vector-store queries without a tenant or user filter
+    reference: "OWASP Top 10 for LLM Applications 2025, LLM08:2025 Vector and Embedding Weaknesses"
+    reference_verified: true
+    source_url: https://genai.owasp.org/llm-top-10/
+    severity: high
+    check_type: automated
+    detector: config_findings
+    detector_params:
+      kinds: [vector_query_unfiltered]
+      status: needs_review
+      ok: "Vector-store queries apply a filter (or none were found)."
+      bad: "{n} vector-store query(ies) have no metadata filter: one user's documents may be retrieved into another user's answer."
+    why_it_matters: In a shared index, retrieval without a tenant/user filter leaks documents across users through the model's answers.
+    remediation: Store tenant_id/user_id as metadata on every embedding and always pass a where/filter on it.
+    tags: [ai, rag, access-control, "LLM09:2026"]
+
+  - id: LLM10-CON-01
+    title: LLM calls with no output-token limit
+    reference: "OWASP Top 10 for LLM Applications 2025, LLM10:2025 Unbounded Consumption"
+    reference_verified: true
+    source_url: https://genai.owasp.org/llm-top-10/
+    severity: medium
+    check_type: automated
+    detector: config_findings
+    detector_params:
+      kinds: [llm_no_token_limit]
+      applies_if: llm
+      ok: "Every LLM call sets an output-token limit."
+      bad: "{n} LLM call(s) set no max_output_tokens / max_tokens."
+    why_it_matters: Without a cap one request can generate very long outputs, inflating cost and latency (denial of wallet).
+    remediation: Set max_output_tokens (Gemini) / max_tokens on every call, sized to the task.
+    tags: [ai, cost, "LLM06:2026"]
+
+  - id: LLM10-CON-02
+    title: LLM calls with no timeout
+    reference: "OWASP Top 10 for LLM Applications 2025, LLM10:2025 Unbounded Consumption"
+    reference_verified: true
+    source_url: https://genai.owasp.org/llm-top-10/
+    severity: low
+    check_type: automated
+    detector: config_findings
+    detector_params:
+      kinds: [llm_no_timeout]
+      status: needs_review
+      applies_if: llm
+      ok: "LLM clients or calls set a timeout."
+      bad: "{n} LLM call(s) have no timeout on the call or client."
+    why_it_matters: A hung model call holds a worker forever; under load this exhausts the service.
+    remediation: Set a client timeout (e.g. HttpOptions(timeout=...)) and handle the timeout error.
+    tags: [ai, availability, "LLM06:2026"]
+
+  - id: LLM10-CON-03
+    title: No rate limiting in front of LLM-backed endpoints
+    reference: "OWASP Top 10 for LLM Applications 2025, LLM10:2025 Unbounded Consumption"
+    reference_verified: true
+    source_url: https://genai.owasp.org/llm-top-10/
+    severity: medium
+    check_type: hybrid
+    detector: mechanism_present
+    detector_params: {kinds: [rate_limit], label: "rate limiting", applies_if: llm}
+    question: Are requests that trigger LLM calls rate-limited per user/IP (in code, an API gateway or Cloud Armor)?
+    why_it_matters: Each request costs money; without per-user limits a script can run up the bill or starve other users.
+    remediation: Add per-user and per-IP limits (slowapi, API gateway quotas) and a monthly spend cap.
+    tags: [ai, cost, "LLM06:2026"]
+
+  - id: LLM04-POI-01
+    title: Training, fine-tuning and RAG sources are trusted and reviewed
+    reference: "OWASP Top 10 for LLM Applications 2025, LLM04:2025 Data and Model Poisoning"
+    reference_verified: true
+    source_url: https://genai.owasp.org/llm-top-10/
+    severity: medium
+    check_type: manual
+    question: Do you control and review what goes into fine-tuning data and RAG indexes (provenance, who can write, review before indexing)?
+    why_it_matters: Poisoned documents in a RAG index or fine-tuning set change the model's answers for every user.
+    remediation: Restrict who can add to indexes, record provenance per document, and re-run evaluations after data changes.
+    tags: [ai, data-integrity, "LLM05:2026"]
+
+  - id: LLM09-MIS-01
+    title: Users can tell AI answers may be wrong, and critical answers are checked
+    reference: "OWASP Top 10 for LLM Applications 2025, LLM09:2025 Misinformation"
+    reference_verified: true
+    source_url: https://genai.owasp.org/llm-top-10/
+    severity: low
+    check_type: manual
+    question: Are AI answers that people act on (financial, medical, legal, eligibility) grounded in cited sources or checked by a human, and is it clear they can be wrong?
+    why_it_matters: Confident but wrong answers cause real harm when users act on them.
+    remediation: Ground answers in retrieved sources with citations, add a disclaimer, and route high-stakes answers to review.
+    tags: [ai, reliability, "LLM07:2026"]

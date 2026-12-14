@@ -1,0 +1,130 @@
+# RBI: Storage of Payment System Data (circular dated 6 April 2018) + RBI FAQs on the circular.
+# Para (i), the compliance dates and the CERT-In audit requirement were checked against the circular
+# text on rbi.org.in; the "processing abroad" rule against RBI's FAQ page.
+id: rbi-payment-storage
+name: RBI Storage of Payment System Data (6 April 2018)
+short_name: RBI PSD
+jurisdiction: IN
+version: "RBI/2017-18/153 DPSS.CO.OD No.2785/06.08.005/2017-2018"
+source_url: https://rbi.org.in/scripts/NotificationUser.aspx?Id=11244&Mode=0
+description: >
+  Payment system providers (and their service providers) must store the entire payment system
+  data only in India. The foreign leg of a transaction may also be stored abroad; data processed
+  abroad must be deleted there and brought back within one business day or 24 hours.
+status: in_force
+effective_date: 2018-10-15
+applies_to: [payments, fintech, payment-aggregator, wallet, lender]
+
+rules:
+  - id: RBI-PSD-01
+    title: Payment data stored outside India (cloud regions and datastore hosts)
+    reference: "RBI circular DPSS.CO.OD No.2785/06.08.005/2017-2018 dated 6 April 2018, para (i) (entire payment system data stored in a system only in India)"
+    reference_verified: true
+    source_url: https://rbi.org.in/scripts/NotificationUser.aspx?Id=11244&Mode=0
+    severity: critical
+    check_type: automated
+    detector: data_stored_outside_india
+    why_it_matters: >
+      The circular requires the entire data relating to payment systems to be stored in a system
+      only in India. A Terraform region, bucket or managed database outside India is direct evidence
+      of a gap.
+    remediation: >
+      Move databases, caches, buckets and backups that hold payment data to India regions
+      (asia-south1/2, ap-south-1/2, centralindia/southindia) and pin the region in IaC.
+    tags: [localisation, infrastructure]
+    fix_prompt_hints:
+      - "Change every region/location value that holds payment data to asia-south1 (GCP), ap-south-1 (AWS) or centralindia (Azure); keep one variable for it."
+
+  - id: RBI-PSD-02
+    title: Payment processors or gateways operated outside India
+    reference: "RBI circular dated 6 April 2018, para (i); RBI FAQs on Storage of Payment System Data (processing abroad: delete abroad, bring back within one business day or 24 hours)"
+    reference_verified: true
+    source_url: https://rbi.org.in/scripts/FS_FAQs.aspx?Id=130
+    severity: high
+    check_type: hybrid
+    detector: processors_abroad
+    detector_params: {categories: [payment]}
+    question: For every payment processor or gateway you call, have you confirmed in writing that data for Indian transactions is stored only in India (or deleted abroad and returned within the permitted window)?
+    why_it_matters: >
+      The obligation follows the data to your service providers. A gateway SDK pointing at a global
+      endpoint may keep transaction data abroad unless the provider runs Indian infrastructure for you.
+    remediation: Use the provider's India data-residency offering or an Indian processor, and put the localisation commitment in the contract.
+    tags: [localisation, third-party]
+
+  - id: RBI-PSD-03
+    title: Card or payment data sent to an AI provider
+    reference: "RBI circular dated 6 April 2018, para (i) (entire payment system data stored only in India)"
+    reference_verified: true
+    source_url: https://rbi.org.in/scripts/NotificationUser.aspx?Id=11244&Mode=0
+    severity: high
+    check_type: automated
+    detector: data_category_to_sink
+    detector_params: {sinks: [llm], match: card, label: "card / payment data", applies_if: payments}
+    why_it_matters: >
+      Prompts to a hosted LLM are processed (and may be logged) in the provider's regions. Sending
+      card or transaction data there moves payment system data out of India.
+    remediation: Never send card numbers or transaction details to an LLM; send tokens or redacted placeholders.
+    tags: [ai, localisation]
+
+  - id: RBI-PSD-04
+    title: Backups and log archives of payment data kept in India
+    reference: "RBI circular dated 6 April 2018, para (i) (entire payment system data stored only in India)"
+    reference_verified: true
+    source_url: https://rbi.org.in/scripts/NotificationUser.aspx?Id=11244&Mode=0
+    severity: high
+    check_type: manual
+    question: Are database backups, disaster-recovery replicas and log archives that contain payment data stored only in India?
+    why_it_matters: DR replicas and log sinks are often configured in a different region from the primary database.
+    remediation: Pin DR/backup regions to India and route log sinks to an India-region bucket.
+    tags: [localisation, backups]
+
+  - id: RBI-PSD-05
+    title: System Audit Report by a CERT-In empanelled auditor
+    reference: "RBI circular dated 6 April 2018 (System Audit Report by CERT-In empanelled auditors, board-approved, due 31 December 2018)"
+    reference_verified: true
+    source_url: https://rbi.org.in/scripts/NotificationUser.aspx?Id=11244&Mode=0
+    severity: medium
+    check_type: manual
+    question: Has a CERT-In empanelled auditor certified data localisation in a board-approved System Audit Report?
+    why_it_matters: The circular requires localisation to be certified by an empanelled auditor, not self-declared.
+    remediation: Engage a CERT-In empanelled auditor; export PrivTrace's region evidence as supporting material.
+    tags: [audit, governance]
+
+  - id: RBI-PSD-06
+    title: Data processed abroad is deleted there and returned within 24 hours
+    reference: "RBI FAQs on Storage of Payment System Data (processing abroad: delete and bring back within one business day or 24 hours, whichever is earlier)"
+    reference_verified: true
+    source_url: https://rbi.org.in/scripts/FS_FAQs.aspx?Id=130
+    severity: medium
+    check_type: manual
+    question: If any payment processing happens abroad, is the data deleted from foreign systems and brought back to India within one business day or 24 hours, whichever is earlier?
+    why_it_matters: Processing abroad is permitted only with prompt deletion and repatriation.
+    remediation: Document the processing flow and add a deletion job with evidence for the foreign leg.
+    tags: [localisation, retention]
+
+  - id: RBI-PSD-07
+    title: Card data written to logs
+    reference: "RBI circular dated 6 April 2018, para (i) (entire payment system data stored only in India)"
+    reference_verified: false
+    source_url: https://rbi.org.in/scripts/NotificationUser.aspx?Id=11244&Mode=0
+    severity: high
+    check_type: automated
+    detector: data_category_to_sink
+    detector_params: {sinks: [log], match: card, label: "card / payment data", applies_if: payments}
+    why_it_matters: >
+      Log platforms are often SaaS hosted abroad. Card data in logs is payment system data leaving
+      India and a common breach source. (Mapping logs to para (i) is our reading: legal review.)
+    remediation: Log transaction ids and tokens only; add a redacting log filter for card patterns.
+    tags: [logging, localisation]
+
+  - id: RBI-PSD-08
+    title: Compliance reported to RBI and kept current
+    reference: "RBI circular dated 6 April 2018 (report compliance to the Reserve Bank by 15 October 2018)"
+    reference_verified: true
+    source_url: https://rbi.org.in/scripts/NotificationUser.aspx?Id=11244&Mode=0
+    severity: low
+    check_type: manual
+    question: Has compliance with the localisation requirement been reported to RBI, and is it re-checked after architecture changes?
+    why_it_matters: A later move of one service to a foreign region silently breaks a compliance position already reported.
+    remediation: Run the region check in CI (privtrace ci) so regressions are caught before deploy.
+    tags: [governance]
