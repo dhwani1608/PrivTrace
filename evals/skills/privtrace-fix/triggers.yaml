@@ -1,0 +1,65 @@
+# Trigger eval for privtrace-fix
+# Format: each entry is a prompt. should_trigger entries must invoke the skill;
+# should_not_trigger entries must NOT invoke it.
+
+skill: privtrace-fix
+
+should_trigger:
+  - prompt: "Fix the privtrace findings"
+    note: exact match for the primary trigger phrase
+
+  - prompt: "Apply the fixes for the failed DPDP rules"
+    note: "apply fixes" + "failed rules"
+
+  - prompt: "Make this code DPDP compliant — fix all the issues"
+    note: "make compliant" + "fix" (even though skill avoids the word "compliant" in output)
+
+  - prompt: "Fix PII in logs — redact the email and phone before logging"
+    note: specific fix request for a known rule (DPDP-SEC-02)
+
+  - prompt: "Add consent checks to the signup endpoint"
+    note: specific DPDP-CON-01 fix request
+
+  - prompt: "Fix the deletion path — it misses Redis and pgvector"
+    note: specific erasure gap fix (DPDP-ERA-01)
+
+  - prompt: "Add TTL to the Redis cache writes"
+    note: specific retention fix (DPDP-RET-01)
+
+  - prompt: "Remove the hardcoded API key from config.py"
+    note: specific secret fix (SECB-SECRET-01)
+
+  - prompt: "Resolve all the privacy scan results"
+    note: "resolve scan results" trigger phrase
+
+  - prompt: "Auto-fix compliance — run autopilot on the findings"
+    note: "autopilot" and "auto-fix compliance" trigger phrases
+
+  - prompt: "Here's my privtrace JSON scan output — please fix the failed rules"
+    note: provides scan JSON, wants fixes applied
+
+should_not_trigger:
+  - prompt: "Scan this repo for privacy issues"
+    note: scan request → privtrace-scan
+
+  - prompt: "Review this code for DPDP compliance"
+    note: code review → dpdp-privacy-review
+
+  - prompt: "Explain what DPDP-ERA-01 means"
+    note: knowledge question, not a fix request
+
+  - prompt: "Write a privacy policy"
+    note: content writing, not a code fix
+
+  - prompt: "What would it take to fix these issues? Give me an estimate."
+    note: estimation question, not applying fixes
+
+  - prompt: "Show me the diff for the DPDP-SEC-01 fix"
+    note: show/explain request, not apply
+
+  - prompt: "Should I fix the medium-severity issues too?"
+    note: decision question, not a fix command
+
+borderline_notes:
+  - "Make this code safe to ship" — may trigger dpdp-privacy-review (review first) or privtrace-fix if scan results exist
+  - "Clean up all the security issues" — could trigger privtrace-fix if it's after a scan; otherwise might trigger dpdp-privacy-review

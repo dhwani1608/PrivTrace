@@ -23,7 +23,9 @@ description: >
 
 **Otherwise**, run a fresh scan first using the `privtrace-scan` skill (or run inline):
 ```bash
-privtrace scan <path> --packs dpdp,security --no-ai --out /tmp/privtrace-before.json
+privtrace scan <path> --packs dpdp,security --no-ai \
+  --out "${TMPDIR:-/tmp}/privtrace-before.json"
+# Windows: --out "%TEMP%\privtrace-before.json"
 ```
 Record `overall_score` as `SCORE_BEFORE`.
 
@@ -31,8 +33,10 @@ Record `overall_score` as `SCORE_BEFORE`.
 
 ## Step 2 — Triage and prioritise
 
-From `findings[]` where `status == "failed"`, group by rule_id and sort by severity:
+From `results[]` where `status == "failed"`, sort by severity:
 `critical → high → medium → low`
+
+Use `findings[]` for the per-location details (file, line, snippet) once you know which rules to fix.
 
 Skip rules where `status == "needs_review"` (checklist items) unless the user has explicitly said to handle them too.
 
@@ -122,7 +126,9 @@ After editing, re-read the changed lines and confirm the pattern that caused the
 After all fixes are applied:
 
 ```bash
-privtrace scan <path> --packs <same-packs> --no-ai --out /tmp/privtrace-after.json
+privtrace scan <path> --packs <same-packs> --no-ai \
+  --out "${TMPDIR:-/tmp}/privtrace-after.json"
+# Windows: --out "%TEMP%\privtrace-after.json"
 ```
 
 ---

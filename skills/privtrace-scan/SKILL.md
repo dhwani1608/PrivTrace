@@ -49,7 +49,8 @@ privtrace version 2>/dev/null || echo "NOT_FOUND"
 privtrace scan <path> \
   --packs <pack-list> \
   --no-ai \
-  --out /tmp/privtrace-scan.json
+  --out "${TMPDIR:-/tmp}/privtrace-scan.json"
+# Windows: use --out "%TEMP%\privtrace-scan.json" or any writable path
 ```
 
 Use `--no-ai` for speed and reproducibility. The user can add `--ai` manually if they want Gemini explanations.
@@ -58,7 +59,7 @@ Add `--packs-dir <path>` only if the user has a custom packs directory.
 
 ## Step 5 — Read and summarise the JSON
 
-Parse `/tmp/privtrace-scan.json`. Present:
+Parse the output JSON file (the path you passed to `--out`). Present:
 
 ### Score header
 ```
@@ -84,7 +85,7 @@ For each `severity` group (critical → high → medium → low), list findings 
 Show at most 20 findings. If there are more, say "… and N more. Run with --out report.html for the full list."
 
 ### Needs-review items
-List rules where `status == "needs_review"` with their `question` field — these are checklist items that need a human answer.
+List rules where `status == "needs_review"`. Show the `question` field when non-empty; otherwise show the `message` field. These are checklist items that need a human answer, not automated failures.
 
 ### What passed
 Briefly list passed rule IDs (comma-separated) so the user knows what was checked.

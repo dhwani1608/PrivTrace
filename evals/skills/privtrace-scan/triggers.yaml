@@ -1,0 +1,65 @@
+# Trigger eval for privtrace-scan
+# Format: each entry is a prompt. should_trigger entries must invoke the skill;
+# should_not_trigger entries must NOT invoke it.
+
+skill: privtrace-scan
+
+should_trigger:
+  - prompt: "Scan this repo for DPDP compliance issues"
+    note: direct scan request with DPDP keyword
+
+  - prompt: "Run privtrace on my codebase"
+    note: explicit tool name
+
+  - prompt: "What's my compliance score?"
+    note: "compliance score" phrase
+
+  - prompt: "Run a full privacy scan and show me which rules I'm failing"
+    note: "full scan" + "rules failing"
+
+  - prompt: "Check my code for PII leaks — use the automated scanner"
+    note: explicit request for automated scanner
+
+  - prompt: "Run the compliance gate locally before I push"
+    note: "compliance gate locally" phrase
+
+  - prompt: "Scan this for HIPAA issues, we handle patient records"
+    note: HIPAA keyword triggers pack selection
+
+  - prompt: "We process payment cards — scan for PCI DSS gaps"
+    note: PCI keyword triggers pack selection
+
+  - prompt: "Run privtrace --packs dpdp,security,owasp-llm-2025 on the backend/"
+    note: explicit privtrace command with pack selection
+
+  - prompt: "which rules am I failing in this codebase?"
+    note: "which rules am I failing" trigger phrase
+
+  - prompt: "Give me a scored report with file and line numbers for every privacy issue"
+    note: scored report with file:line evidence request
+
+should_not_trigger:
+  - prompt: "Review this function for privacy issues"
+    note: code review request → dpdp-privacy-review, not scan
+
+  - prompt: "What is the DPDP Act?"
+    note: knowledge question, not a scan
+
+  - prompt: "Fix the privacy issues in my codebase"
+    note: fix request → privtrace-fix (which runs a scan internally)
+
+  - prompt: "Write tests for my auth module"
+    note: test generation, not compliance
+
+  - prompt: "Show me how to run privtrace in GitHub Actions"
+    note: CI configuration question, not a live scan
+
+  - prompt: "What compliance packs does PrivTrace support?"
+    note: documentation question, not a scan request
+
+  - prompt: "My privtrace scan failed with exit code 2 — help"
+    note: debugging question, not a fresh scan request
+
+borderline_notes:
+  - "Check this code for PII" — may trigger dpdp-privacy-review (manual review) or privtrace-scan (automated); if the user pastes a snippet, review; if they point to a path, scan.
+  - "RBI compliance check on backend/" — triggers scan with rbi packs; also nudges privtrace-scan
