@@ -229,7 +229,6 @@ def scan(
     gcloud_token: bool = typer.Option(False, "--gcloud-token", help="Use `gcloud auth print-access-token` for Vertex AI."),
 ) -> None:
     """Scan a local codebase against the selected compliance packs."""
-    from privtrace.ai.gateway import AIGateway, gateway_from_settings
     from privtrace.core.redaction import install_log_redaction
     from privtrace.models.results import ScanResult
     from privtrace.scan import run_scan
@@ -237,18 +236,30 @@ def scan(
     _utf8_stdout()
     install_log_redaction()
     creds = None
-    if gcloud_token:
-        from privtrace.ai.router import gcloud_credentials
-
-        creds = gcloud_credentials()
-    if creds is not None and ai:
-        from privtrace.ai.client import RoutedTransport
-
-        gateway: AIGateway | None = AIGateway(RoutedTransport(credentials=creds))
-    else:
-        gateway = gateway_from_settings() if ai else None
-    if ai and gateway is None:
-        console.print("[dim]AI explanations off (configure Vertex AI credentials or GEMINI_API_KEY to enable).[/dim]")
+    gateway = None
+    if ai:
+        try:
+            from privtrace.ai.gateway import AIGateway, gateway_from_settings
+        except ImportError:
+            console.print("[dim]AI unavailable (install privtrace[ai] to enable Gemini explanations).[/dim]")
+            ai = False
+    if ai:
+        if gcloud_token:
+            try:
+                from privtrace.ai.router import gcloud_credentials
+                creds = gcloud_credentials()
+            except ImportError:
+                pass
+        if creds is not None:
+            try:
+                from privtrace.ai.client import RoutedTransport
+                gateway = AIGateway(RoutedTransport(credentials=creds))
+            except ImportError:
+                pass
+        else:
+            gateway = gateway_from_settings()
+        if gateway is None:
+            console.print("[dim]AI explanations off (configure Vertex AI credentials or GEMINI_API_KEY to enable).[/dim]")
 
     answers = _load_answers(answers_file, answer)
     prev = None

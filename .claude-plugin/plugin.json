@@ -1,0 +1,16 @@
+{
+  "$schema": "https://unpkg.com/@anthropic-ai/claude-code@latest/resources/plugin.schema.json",
+  "name": "privtrace",
+  "displayName": "PrivTrace",
+  "version": "3.0.0",
+  "description": "DPDP 2023 + security-baseline privacy scanner and reviewer. Three skills: manual DPDP code review (no install needed), automated JSON scan with pack selection, and auto-fix with before/after scoring. Starts the privtrace MCP server so every tool call gets live scan context.",
+  "author": {
+    "name": "Dhwani Vyas",
+    "url": "https://github.com/dhwani1608/PrivTrace"
+  },
+  "homepage": "https://github.com/dhwani1608/PrivTrace",
+  "repository": "dhwani1608/PrivTrace",
+  "license": "Apache-2.0",
+  "keywords": ["privacy", "dpdp", "compliance", "security", "india", "pii", "gdpr", "hipaa"],
+  "skills": ["./skills/"]
+}

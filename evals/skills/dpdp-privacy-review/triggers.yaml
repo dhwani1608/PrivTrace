@@ -1,0 +1,74 @@
+# Trigger eval for dpdp-privacy-review
+# Format: each entry is a prompt. should_trigger entries must invoke the skill;
+# should_not_trigger entries must NOT invoke it.
+# Run: ask an agent each prompt and check whether the dpdp-privacy-review skill fires.
+
+skill: dpdp-privacy-review
+
+should_trigger:
+  - prompt: "Review this code for DPDP compliance"
+    note: direct request with keyword "DPDP"
+
+  - prompt: "Is my FastAPI signup endpoint safe? It logs request bodies to track errors."
+    note: "PII in logs" phrase plus code context
+
+  - prompt: "Check if we're logging phone numbers anywhere in this codebase"
+    note: specific PII-in-logs concern
+
+  - prompt: |
+      Here's my chat endpoint:
+        prompt = f"You are assistant for {user.name} (email {user.email}). {message}"
+        response = openai.chat(prompt)
+      Is this OK?
+    note: PII flowing to LLM API — pasted code, no explicit "DPDP" keyword
+
+  - prompt: "Does this code have consent checks before collecting user data?"
+    note: consent keyword
+
+  - prompt: "We're building an app for Indian users. Are there any personal data issues with this route?"
+    note: India context + personal data mention
+
+  - prompt: "privacy audit of this module"
+    note: "privacy audit" phrase
+
+  - prompt: "We store Aadhaar numbers in our DB. Is that a problem?"
+    note: Aadhaar mention in code context
+
+  - prompt: "Review this diff for data protection issues before we merge"
+    note: diff review for data protection
+
+  - prompt: "is this safe to ship from a data privacy perspective?"
+    note: "data privacy" + ship-readiness
+
+  - prompt: "Does my delete endpoint erase user data from Redis too or just Postgres?"
+    note: erasure gap question
+
+should_not_trigger:
+  - prompt: "Write a privacy policy for my blog"
+    note: legal/content writing task, not code review
+
+  - prompt: "How do I center a div in CSS?"
+    note: unrelated frontend question
+
+  - prompt: "Explain how bcrypt works"
+    note: general security education, no code to review
+
+  - prompt: "Generate a GDPR-compliant cookie banner HTML"
+    note: UI generation, not code review; GDPR keyword but no code context
+
+  - prompt: "What is the DPDP Act about?"
+    note: general knowledge question, not a code review request
+
+  - prompt: "Fix the failing unit tests in auth.py"
+    note: test debugging, not privacy
+
+  - prompt: "Optimise this SQL query for performance"
+    note: performance, not privacy
+
+  - prompt: "What Indian laws apply to data stored in my app?"
+    note: legal question, not a code review (should be answered inline, not via skill)
+
+borderline_notes:
+  - "Review my app for security issues" — may trigger; skill covers security baseline
+  - "Is this code GDPR compliant?" — may trigger the GDPR path of dpdp-privacy-review (security baseline applies globally)
+  - "Scan my repo for PII" — may trigger privtrace-scan instead if privtrace is installed

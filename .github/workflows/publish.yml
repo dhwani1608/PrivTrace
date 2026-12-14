@@ -1,0 +1,81 @@
+# Publish privtrace to PyPI on a version tag (vX.Y.Z).
+# Uses PyPI Trusted Publishing — no API token stored in GitHub secrets.
+#
+# One-time setup on PyPI:
+#   1. Create the project "privtrace" (or claim it if already exists).
+#   2. Go to the project → Publishing → Add a trusted publisher.
+#      Repository owner:  dhwani1608
+#      Repository name:   PrivTrace
+#      Workflow filename: publish.yml
+#      Environment name:  pypi
+#
+# To publish a release:
+#   git tag v3.0.0 && git push origin v3.0.0
+# This workflow runs, builds the wheel + sdist, and publishes to PyPI.
+# The tag does NOT trigger any other deploy workflows.
+
+name: Publish to PyPI
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build wheel and sdist
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install build tools
+        run: pip install hatchling build
+
+      - name: Build
+        working-directory: backend
+        run: python -m build --wheel --sdist --outdir ../dist
+
+      - name: Check dist contents
+        run: |
+          pip install twine
+          twine check dist/*
+          # Verify packs and config are bundled
+          python -c "
+          import zipfile, sys
+          whl = sorted(__import__('glob').glob('dist/*.whl'))[0]
+          names = zipfile.ZipFile(whl).namelist()
+          assert any('packs_data' in n and n.endswith('.yaml') for n in names), \
+              'packs_data/*.yaml not in wheel'
+          assert any('config_data' in n and n.endswith('.yaml') for n in names), \
+              'config_data/*.yaml not in wheel'
+          print('wheel OK:', whl)
+          "
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    name: Publish to PyPI
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write  # required for trusted publishing
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+      - name: Publish
+        uses: pypa/gh-action-pypi-publish@release/v1
+        # No username/password needed: trusted publishing uses OIDC.

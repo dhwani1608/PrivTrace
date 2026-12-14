@@ -15,6 +15,17 @@ class PackLoadError(Exception):
     pass
 
 
+def _bundled_packs_dir() -> Path | None:
+    """Return the packs bundled inside the installed wheel, or None."""
+    try:
+        from importlib.resources import files
+        ref = files("privtrace.packs_data")
+        path = Path(str(ref))
+        return path if path.is_dir() else None
+    except Exception:
+        return None
+
+
 def load_pack_file(path: Path, known_checks: set[str] | None = None) -> Pack:
     """Parse one YAML pack. If `known_checks` is given, every detector must exist."""
     try:
@@ -41,9 +52,17 @@ def load_packs(
     packs_dir: Path | None = None, *, validate_detectors: bool = True
 ) -> dict[str, Pack]:
     """Load every `*.yaml` pack in `packs_dir`, keyed by pack id."""
-    packs_dir = packs_dir or get_settings().packs_dir
+    if packs_dir is None:
+        candidate = get_settings().packs_dir
+        if candidate.is_dir():
+            packs_dir = candidate
+        else:
+            packs_dir = _bundled_packs_dir() or candidate
     if not packs_dir.is_dir():
-        raise PackLoadError(f"packs directory not found: {packs_dir}")
+        raise PackLoadError(
+            f"packs directory not found: {packs_dir}. "
+            "Install with `pip install privtrace` (packs are bundled) or set PRIVTRACE_PACKS_DIR."
+        )
 
     known: set[str] | None = None
     if validate_detectors:

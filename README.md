@@ -8,6 +8,52 @@
 
 > PrivTrace findings are engineering evidence, **not legal advice**. Rule results are "passed / failed / needs review", never a legal verdict.
 
+## Use PrivTrace from your AI coding agent
+
+[![skills.sh](https://skills.sh/b/dhwani1608/PrivTrace)](https://skills.sh/dhwani1608/PrivTrace)
+
+Three skills ship with this repo — a no-install DPDP code reviewer, an automated scanner, and an auto-fixer:
+
+**Claude Code plugin** (skills + MCP server, recommended):
+```bash
+/plugin install dhwani1608/PrivTrace
+```
+Or add the marketplace first, then install by name:
+```bash
+/plugin marketplace add dhwani1608/PrivTrace
+/plugin install privtrace@dhwani1608
+```
+
+**Agent Skills CLI** (any agent that supports the [skills.sh](https://skills.sh) standard):
+```bash
+npx skills add dhwani1608/PrivTrace
+```
+
+**MCP server only** (add to your `.mcp.json`):
+```json
+{
+  "mcpServers": {
+    "privtrace": {
+      "command": "uvx",
+      "args": ["privtrace", "mcp"]
+    }
+  }
+}
+```
+
+**CLI only**:
+```bash
+pipx install privtrace           # offline rule-based scan
+pip install "privtrace[ai]"      # + Gemini explanations and fix prompts
+uvx privtrace scan . --packs dpdp,security --format json   # one-off, no install
+```
+
+Once installed, ask your agent: *"review this code for DPDP compliance"*, *"scan this repo for privacy issues"*, or *"fix the privtrace findings"*.
+
+> Skills are engineering tools. All findings are **engineering evidence, not legal advice**.
+
+---
+
 ## New in v3
 
 - **16 compliance packs, 166 rules**: DPDP (phased dates), RBI payment storage + Digital Lending 2025,

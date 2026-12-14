@@ -1,0 +1,12 @@
+{
+  "name": "dhwani1608",
+  "description": "PrivTrace — DPDP 2023 privacy scanner and reviewer for AI coding agents",
+  "owner": { "name": "Dhwani Vyas" },
+  "plugins": [
+    {
+      "name": "privtrace",
+      "source": { "source": "github", "repo": "dhwani1608/PrivTrace" },
+      "description": "DPDP 2023 + security-baseline privacy scanner, reviewer and auto-fixer. Works offline; AI features optional."
+    }
+  ]
+}

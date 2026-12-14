@@ -12,12 +12,23 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
+def _bundled_data_dir(pkg_subpackage: str) -> Path | None:
+    """Return a data directory bundled inside the installed wheel, or None."""
+    try:
+        from importlib.resources import files
+        ref = files(pkg_subpackage)
+        path = Path(str(ref))
+        return path if path.is_dir() else None
+    except Exception:
+        return None
+
+
 def _find_dir(name: str) -> Path:
     """Locate a top-level `name/` directory (`packs`, `config`).
 
     Order: the repo root of an editable/source checkout; then the current directory and its
     parents (a non-editable `pip install ./backend` run from inside a checkout, e.g. in CI);
-    finally `/app/<name>` inside the Docker image.
+    bundled package data (wheel install); finally `/app/<name>` inside the Docker image.
     """
     candidates = [_REPO_ROOT / name]
     cwd = Path.cwd().resolve()
@@ -25,6 +36,10 @@ def _find_dir(name: str) -> Path:
     for candidate in candidates:
         if candidate.is_dir():
             return candidate
+    # Fall back to data bundled in the wheel (pip / pipx / uvx install)
+    bundled = _bundled_data_dir(f"privtrace.{name}_data")
+    if bundled is not None:
+        return bundled
     return Path("/app") / name
 
 

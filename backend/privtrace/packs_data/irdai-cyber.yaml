@@ -1,0 +1,121 @@
+# IRDAI Information and Cyber Security Guidelines, 2023, incl. the 24 March 2025 circular on cyber
+# incident/crisis preparedness (180-day rolling log retention per Deloitte and KPMG summaries).
+# DSCI reports a revised "Information and Cybersecurity Guidelines 2026" (April 2026) that may
+# change the retention period; until the official text is reviewed, every reference is unverified.
+id: irdai-cyber
+name: IRDAI Information and Cyber Security Guidelines (2023, amended 2025)
+short_name: IRDAI
+jurisdiction: IN
+version: "2023 guidelines + 24 Mar 2025 circular (2026 revision to review)"
+source_url: https://irdai.gov.in/
+description: >
+  For insurers and insurance intermediaries: log retention and monitoring, clock synchronisation,
+  data and log localisation in India, data classification and incident reporting.
+status: in_force
+effective_date: 2025-03-24
+applies_to: [insurtech, insurer, intermediary]
+
+rules:
+  - id: IRDAI-LOG-01
+    title: ICT and application logs retained 180 days (rolling)
+    reference: "IRDAI circular on cyber incident or crisis preparedness, 24 Mar 2025 (180-day log retention for ICT infrastructure and application logs); IRDAI Information and Cyber Security Guidelines 2023"
+    reference_verified: false
+    source_url: https://irdai.gov.in/
+    severity: high
+    check_type: hybrid
+    detector: log_retention_min_days
+    detector_params: {min_days: 180}
+    question: Are ICT infrastructure and application logs retained for at least 180 days on a rolling basis (or longer, if the 2026 revision applies to you)?
+    why_it_matters: Investigations and CERT-In/IRDAI reporting depend on logs from months before detection.
+    remediation: Set retention ≥ 180 days on log sinks (Cloud Logging bucket / S3) and record it in code/config.
+    tags: [logging, retention]
+
+  - id: IRDAI-LOG-02
+    title: Logging configured for applications handling policyholder data
+    reference: "IRDAI Information and Cyber Security Guidelines 2023 (logging and monitoring)"
+    reference_verified: false
+    source_url: https://irdai.gov.in/
+    severity: medium
+    check_type: hybrid
+    detector: logging_configured
+    question: Are application and security logs collected and monitored (SOC or equivalent)?
+    why_it_matters: Logs that are not collected centrally cannot be monitored or retained.
+    remediation: Configure structured logging and forward to a central SIEM.
+    tags: [logging, monitoring]
+
+  - id: IRDAI-TIME-01
+    title: Clocks synchronised to NIC / NPL NTP servers
+    reference: "IRDAI Information and Cyber Security Guidelines 2023 (time synchronisation with NIC/NPL NTP); aligned with CERT-In Directions 2022"
+    reference_verified: false
+    source_url: https://irdai.gov.in/
+    severity: low
+    check_type: hybrid
+    detector: mechanism_present
+    detector_params: {kinds: [time_sync_india], label: "NTP configuration pointing at NIC / NPL servers"}
+    question: Are system clocks synchronised to NIC (samay.nic.in) or NPL (time.nplindia.org) NTP servers, or to a source traceable to them?
+    why_it_matters: Correlating logs across systems during an incident requires consistent, traceable time.
+    remediation: Configure chrony/ntpd on hosts with NIC/NPL servers. On managed platforms, document the provider's time source.
+    tags: [logging, time]
+
+  - id: IRDAI-LOC-01
+    title: Policyholder data and logs stored in India
+    reference: "IRDAI Information and Cyber Security Guidelines 2023 (data and log localisation in India; to verify)"
+    reference_verified: false
+    source_url: https://irdai.gov.in/
+    severity: high
+    check_type: automated
+    detector: data_stored_outside_india
+    why_it_matters: Regulators expect insurers' data and logs to be within Indian jurisdiction for supervision and investigation.
+    remediation: Pin databases, buckets and log sinks to India regions.
+    tags: [localisation]
+
+  - id: IRDAI-CLS-01
+    title: Data classification
+    reference: "IRDAI Information and Cyber Security Guidelines 2023 (information classification)"
+    reference_verified: false
+    source_url: https://irdai.gov.in/
+    severity: low
+    check_type: hybrid
+    detector: mechanism_present
+    detector_params: {kinds: [data_classification], label: "data classification labels"}
+    question: Is information classified (e.g. public, internal, confidential, restricted) and are controls tied to the class?
+    why_it_matters: Health and financial data of policyholders needs stronger controls than marketing data.
+    remediation: Label stores and fields with a classification and enforce encryption/retention by class.
+    tags: [governance]
+
+  - id: IRDAI-ENC-01
+    title: Health and financial data protected at rest
+    reference: "IRDAI Information and Cyber Security Guidelines 2023 (data security / cryptographic controls)"
+    reference_verified: false
+    source_url: https://irdai.gov.in/
+    severity: high
+    check_type: automated
+    detector: data_category_to_sink
+    detector_params: {sinks: storage, categories: [health, financial, government_id], status: needs_review, label: "health / financial / ID data", applies_if: pii_store}
+    why_it_matters: Policyholder health and financial data is high-value; unencrypted stores amplify a breach.
+    remediation: Encrypt sensitive fields (KMS envelope encryption) and restrict access by role.
+    tags: [encryption, health]
+
+  - id: IRDAI-INC-01
+    title: Cyber incidents reported within 6 hours
+    reference: "IRDAI Information and Cyber Security Guidelines 2023 (incident reporting within 6 hours, aligned with CERT-In)"
+    reference_verified: false
+    source_url: https://irdai.gov.in/
+    severity: high
+    check_type: manual
+    question: Do you have a tested process to report cyber incidents to CERT-In and IRDAI within 6 hours of noticing them?
+    why_it_matters: Six hours is short; it only works with a pre-agreed runbook and contacts.
+    remediation: Keep a runbook with contacts, templates and on-call owners; rehearse it.
+    tags: [incident]
+
+  - id: IRDAI-IR-01
+    title: Incident response retainer and crisis plan
+    reference: "IRDAI circular on cyber incident or crisis preparedness, 24 Mar 2025 (incident response retainership; per KPMG summary)"
+    reference_verified: false
+    source_url: https://irdai.gov.in/
+    severity: medium
+    check_type: manual
+    question: Do you have an incident-response retainer and a cyber crisis management plan approved by the board?
+    why_it_matters: The 2025 circular is reported to require IR retainership and crisis preparedness.
+    remediation: Sign an IR retainer with a CERT-In empanelled firm and approve a crisis plan.
+    tags: [incident, governance]

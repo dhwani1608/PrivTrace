@@ -1,0 +1,28 @@
+# Feedback-driven changes: what a user told us -> what we changed -> the commit.
+# Shown on the admin Feedback tab and rendered in docs/FEEDBACK_LOG.md. Add real user feedback here
+# as it arrives (no names or personal data: say "pilot user, fintech" etc.).
+entries:
+  - date: 2026-11-29
+    source: internal dogfooding (demo-app Autopilot run)
+    feedback: "Password rule kept failing after the fix template hashed the password: the scanner did not count stdlib scrypt as a password hash."
+    change: "hashlib.scrypt / pbkdf2_hmac recognised as password hashing; the template now follows `db.add(user)` back to `User(password=...)`."
+    rules: [DPDP-SEC-03, SECB-PWD-01]
+    commit: 38b2030
+  - date: 2026-11-29
+    source: internal dogfooding (fix prompt review)
+    feedback: "Diffs showed `password=[REDACTED:SECRET]`, hiding the actual change (hash_password(...))."
+    change: "Redaction keeps code indirections (req.password, function calls) and still redacts literal values."
+    rules: [DPDP-SEC-03]
+    commit: 38b2030
+  - date: 2026-11-29
+    source: eval harness (rag-app fixture)
+    feedback: "A RAG app querying `col.query(...)` without a tenant filter was not flagged."
+    change: "Variables bound to vector collections/indexes are tracked, so unfiltered queries on them are reported."
+    rules: [LLM08-VEC-01]
+    commit: pending (milestone 3 commit)
+  - date: 2026-11-30
+    source: dogfooding (PrivTrace self-scan in CI)
+    feedback: "Self-scan flagged the scanner's own regex literal 'http://...' as a plain-HTTP call, and a Batch API job's `.name` (a resource id) as a person's name in logs."
+    change: "Plain-HTTP detector now requires a well-formed URL; the `.name` false positive is suppressed inline with a reason and tracked as a detector improvement (distinguish object/resource names from person names)."
+    rules: [SECB-TLS-01, DPDP-SEC-02]
+    commit: pending (milestone 4 commit)
