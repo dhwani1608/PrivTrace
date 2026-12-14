@@ -4,8 +4,9 @@ build-backend = "hatchling.build"
 
 [project]
 name = "privtrace"
-version = "3.0.0"
+version = "3.0.1"
 description = "Multi-framework compliance scanner for codebases (DPDP, IT Act, CERT-In, GDPR, OWASP LLM, PCI DSS and more)."
+readme = "README.md"
 license = "Apache-2.0"
 authors = [{ name = "Dhwani Vyas" }]
 keywords = ["compliance", "privacy", "dpdp", "gdpr", "security", "scanner", "mcp"]
